@@ -1,0 +1,20 @@
+{
+  "name": "@divyang/shared",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.js",
+    "./constants": "./src/constants/index.js",
+    "./enums": "./src/enums/index.js",
+    "./state-machines": "./src/state-machines/index.js"
+  },
+  "scripts": {
+    "build": "node -e \"import('./src/index.js')\"",
+    "lint": "eslint .",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "vitest": "^5.1.2"
+  }
+}
