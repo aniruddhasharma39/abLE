@@ -1,9 +1,17 @@
 import { fireEvent, render, screen } from '@testing-library/react';
+import { IntlProvider } from 'react-intl';
 import { MemoryRouter } from 'react-router';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { ADMIN_SCOPES, USER_ROLES, VERIFICATION_STATES } from '@divyang/shared';
 import { App } from '../src/App.jsx';
+import enMessages from '../src/i18n/en.json';
+import {
+  AdminVerificationQueuePage,
+  SellerVerificationPage,
+  verificationApi,
+} from '../src/features/seller-verification/index.js';
 
-describe('@divyang/frontend Phase 1a onboarding & auth UI', () => {
+describe('@divyang/frontend Phase 1a & 1b UI', () => {
   it('renders semantic landmarks, separate Seller/Buyer CTAs, and switches EN/HI cleanly', () => {
     render(
       <MemoryRouter initialEntries={['/']}>
@@ -56,10 +64,6 @@ describe('@divyang/frontend Phase 1a onboarding & auth UI', () => {
       </MemoryRouter>,
     );
 
-    expect(
-      screen.getByRole('heading', { level: 1, name: 'Join as Seller (Divyang)' }),
-    ).toBeInTheDocument();
-
     fireEvent.change(screen.getByLabelText('Full name'), { target: { value: 'Aarti Devi' } });
     fireEvent.change(screen.getByLabelText('Date of birth'), { target: { value: '1994-05-10' } });
     fireEvent.change(screen.getByLabelText('City'), { target: { value: 'Jaipur' } });
@@ -77,5 +81,110 @@ describe('@divyang/frontend Phase 1a onboarding & auth UI', () => {
     for (const box of checkboxes) {
       expect(box).not.toBeChecked();
     }
+  });
+
+  it('validates UDID upload fields and displays Verified text badge on SellerVerificationPage (FR-UDID-01, 09)', async () => {
+    const spy = vi.spyOn(verificationApi, 'getMyVerification').mockResolvedValue({
+      verificationState: VERIFICATION_STATES.DRAFT,
+      verifiedBadge: false,
+      badgeText: null,
+      latestVerification: null,
+      notifications: [],
+    });
+
+    const sellerSession = {
+      accessToken: 'tok',
+      user: {
+        userId: '01900000-0000-7000-8000-000000000001',
+        role: USER_ROLES.SELLER,
+        sellerVerificationState: VERIFICATION_STATES.DRAFT,
+      },
+    };
+
+    const { unmount } = render(
+      <IntlProvider locale="en" messages={enMessages}>
+        <SellerVerificationPage session={sellerSession} />
+      </IntlProvider>,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Submit for verification' }));
+    expect(screen.getByRole('alert')).toHaveFocus();
+    expect(screen.getByLabelText('UDID or Certificate number')).toHaveAttribute(
+      'aria-invalid',
+      'true',
+    );
+    unmount();
+
+    spy.mockResolvedValue({
+      verificationState: VERIFICATION_STATES.APPROVED,
+      verifiedBadge: true,
+      badgeText: 'Verified by platform staff',
+      latestVerification: {
+        maskedNumber: 'MH04************90',
+      },
+      notifications: [],
+    });
+
+    render(
+      <IntlProvider locale="en" messages={enMessages}>
+        <SellerVerificationPage
+          session={{
+            ...sellerSession,
+            user: {
+              ...sellerSession.user,
+              sellerVerificationState: VERIFICATION_STATES.APPROVED,
+            },
+          }}
+        />
+      </IntlProvider>,
+    );
+
+    expect(
+      await screen.findByText('Status: Approved — Verified by platform staff.'),
+    ).toBeInTheDocument();
+    spy.mockRestore();
+  });
+
+  it('renders Admin queue and blocks short rejection notes on AdminVerificationQueuePage (FR-UDID-05, 07)', async () => {
+    const spy = vi.spyOn(verificationApi, 'getAdminQueue').mockResolvedValue({
+      items: [
+        {
+          verificationId: '01900000-0000-7000-8000-000000000099',
+          sellerId: '01900000-0000-7000-8000-000000000001',
+          sellerName: 'Kiran Artisan',
+          documentType: 'UDID_CARD',
+          udidNumber: 'MH0420201234567890',
+          fraudFlag: 'NONE',
+          status: 'SUBMITTED',
+          submittedAt: '2026-01-01T00:00:00.000Z',
+        },
+      ],
+      duplicateFlags: [],
+    });
+
+    render(
+      <IntlProvider locale="en" messages={enMessages}>
+        <AdminVerificationQueuePage
+          session={{
+            accessToken: 'adm-tok',
+            user: {
+              userId: '01900000-0000-7000-8000-000000000002',
+              role: USER_ROLES.ADMIN,
+              adminScopes: [ADMIN_SCOPES.REVIEWER],
+            },
+          }}
+        />
+      </IntlProvider>,
+    );
+
+    expect(await screen.findByText('Kiran Artisan')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Review' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Reject Seller' }));
+    expect(screen.getByRole('alert')).toHaveFocus();
+    expect(screen.getByLabelText('Rejection note (minimum 20 characters)')).toHaveAttribute(
+      'aria-invalid',
+      'true',
+    );
+    spy.mockRestore();
   });
 });

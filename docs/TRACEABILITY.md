@@ -17,7 +17,7 @@
 | ID      | Summary                                                        | Phase    | Module                                     | Status      |
 | :------ | :------------------------------------------------------------- | :------- | :----------------------------------------- | :---------- |
 | `SA-01` | Stateless services; server-side authz at gateway and service   | Phase 1a | `common/rbac`, `identity-consent`          | prototype   |
-| `SA-02` | UDID store physically isolated; signed URL access only         | Phase 1b | `providers/storage`, `seller-verification` | not started |
+| `SA-02` | UDID store physically isolated; signed URL access only         | Phase 1b | `providers/storage`, `seller-verification` | prototype   |
 | `SA-03` | Search index rebuildable from DB; zero contact or masked price | Phase 1d | `search-discovery`                         | not started |
 | `SA-04` | Asynchronous notifications with retries and in-app fallback    | Phase 1d | `common/notifications`                     | not started |
 | `SA-05` | Audit log written inside same DB transaction as audited action | Phase 1a | `common/audit`                             | prototype   |
@@ -49,19 +49,19 @@
 
 | ID           | Summary                                                                 | Phase    | Module                                           | Status      |
 | :----------- | :---------------------------------------------------------------------- | :------- | :----------------------------------------------- | :---------- |
-| `FR-UDID-01` | UDID card/certificate upload, number/flag, Permanent/Temporary validity | Phase 1b | `seller-verification`                            | not started |
+| `FR-UDID-01` | UDID card/certificate upload, number/flag, Permanent/Temporary validity | Phase 1b | `seller-verification`                            | prototype   |
 | `FR-UDID-02` | Upload pre-checks (magic bytes, malware scan, DPI/px, blur)             | Phase 3  | `providers/malware-scan`, `seller-verification`  | not started |
-| `FR-UDID-03` | Duplicate UDID deterministic hash check & fraud flag                    | Phase 1b | `seller-verification`                            | not started |
-| `FR-UDID-04` | Draft to Pending Verification transition & <= 60 s notification         | Phase 1b | `seller-verification`, `common/notifications`    | not started |
-| `FR-UDID-05` | Admin verification queue (oldest first, filterable)                     | Phase 1b | `seller-verification`, `frontend`                | not started |
-| `FR-UDID-06` | Signed expiring (`<= 5 min`) watermarked document viewer + audit        | Phase 1b | `seller-verification`, `providers/storage`       | not started |
-| `FR-UDID-07` | Admin Approve or Reject (mandatory reason code + >= 20 char note)       | Phase 1b | `seller-verification`, `providers/udid-verifier` | not started |
+| `FR-UDID-03` | Duplicate UDID deterministic hash check & fraud flag                    | Phase 1b | `seller-verification`                            | prototype   |
+| `FR-UDID-04` | Draft to Pending Verification transition & <= 60 s notification         | Phase 1b | `seller-verification`, `common/notifications`    | prototype   |
+| `FR-UDID-05` | Admin verification queue (oldest first, filterable)                     | Phase 1b | `seller-verification`, `frontend`                | prototype   |
+| `FR-UDID-06` | Signed expiring (`<= 5 min`) watermarked document viewer + audit        | Phase 1b | `seller-verification`, `providers/storage`       | prototype   |
+| `FR-UDID-07` | Admin Approve or Reject (mandatory reason code + >= 20 char note)       | Phase 1b | `seller-verification`, `providers/udid-verifier` | prototype   |
 | `FR-UDID-08` | Rejected Seller re-submission (linked history, max 5 per 30 days)       | Phase 3  | `seller-verification`                            | not started |
-| `FR-UDID-09` | Verified badge ("Verified by platform staff") on Approve                | Phase 1b | `seller-verification`, `profile-catalogue`       | not started |
+| `FR-UDID-09` | Verified badge ("Verified by platform staff") on Approve                | Phase 1b | `seller-verification`, `profile-catalogue`       | prototype   |
 | `FR-UDID-10` | Temporary UDID expiry scheduler + T-30/T-7/T-1 reminders                | Phase 3  | `common/scheduler`, `seller-verification`        | not started |
 | `FR-UDID-11` | Renewal submission from UDID Expired restoring prior listings           | Phase 3  | `seller-verification`, `profile-catalogue`       | not started |
 | `FR-UDID-12` | Verification SLA overdue (> 3d) and escalation (> 5d) alerts            | Phase 3  | `seller-verification`, `common/scheduler`        | not started |
-| `FR-UDID-13` | UDID masked (`4...2`) everywhere; zero UDID fields to Buyer/Guest       | Phase 1b | `seller-verification`, `profile-catalogue`       | not started |
+| `FR-UDID-13` | UDID masked (`4...2`) everywhere; zero UDID fields to Buyer/Guest       | Phase 1b | `seller-verification`, `profile-catalogue`       | prototype   |
 
 ### 3.3 Seller Profile & Portfolio (`FR-PROF`)
 
@@ -207,9 +207,9 @@
 | `NFR-ACC-11`  | Tagged PDF/UA exports                                                                            | Phase 5  | `backend`, `frontend`                          | not started |
 | `NFR-SEC-01`  | TLS 1.2+/1.3, HSTS >= 1 year, no mixed content                                                   | Phase 5  | `docs/DEPLOYMENT-PLAN.md`                      | not started |
 | `NFR-SEC-02`  | AES-256 encryption at rest + envelope KMS rotation <= 12 months for UDID                         | Phase 2  | `providers/storage`, `docs/DEPLOYMENT-PLAN.md` | not started |
-| `NFR-SEC-03`  | Private India-region UDID store; `<= 5 min` signed Admin URLs; audited views                     | Phase 1b | `providers/storage`, `seller-verification`     | not started |
+| `NFR-SEC-03`  | Private India-region UDID store; `<= 5 min` signed Admin URLs; audited views                     | Phase 1b | `providers/storage`, `seller-verification`     | prototype   |
 | `NFR-SEC-04`  | Field-level encryption of UDID number/metadata + deterministic hash                              | Phase 2  | `seller-verification`                          | not started |
-| `NFR-SEC-05`  | Disability data excluded from analytics exports, ads, and ML training                            | Phase 1b | `seller-verification`, `moderation-analytics`  | not started |
+| `NFR-SEC-05`  | Disability data excluded from analytics exports, ads, and ML training                            | Phase 1b | `seller-verification`, `moderation-analytics`  | prototype   |
 | `NFR-SEC-06`  | Itemized EN/HI DPDP consent notice & <= 2-click withdrawal                                       | Phase 2  | `identity-consent`, `frontend`                 | not started |
 | `NFR-SEC-07`  | DPDP data-principal rights (access/correction/erasure <= 30 d, nominee)                          | Phase 2  | `identity-consent`, `moderation-analytics`     | not started |
 | `NFR-SEC-08`  | Account deletion: 30-day soft delete then hard delete; pseudonymized audit                       | Phase 2  | `identity-consent`, `common/scheduler`         | not started |
@@ -218,7 +218,7 @@
 | `NFR-SEC-11`  | OWASP ASVS L2, CSP, X-Frame-Options, Referrer-Policy, CSRF, parameterized SQL                    | Phase 5  | `backend`, `docs/DEPLOYMENT-PLAN.md`           | not started |
 | `NFR-SEC-12`  | Upload content magic-byte check, size limits, AV scan, re-encoding, random keys                  | Phase 3  | `providers/malware-scan`, `providers/storage`  | not started |
 | `NFR-SEC-13`  | Secrets in managed vault; zero secrets in code; JIT/MFA prod access                              | Phase 5  | `docs/DEPLOYMENT-PLAN.md`                      | not started |
-| `NFR-SEC-14`  | UDID viewer restricted to Reviewer/SuperAdmin; watermarked download deterrence                   | Phase 1b | `seller-verification`, `frontend`              | not started |
+| `NFR-SEC-14`  | UDID viewer restricted to Reviewer/SuperAdmin; watermarked download deterrence                   | Phase 1b | `seller-verification`, `frontend`              | prototype   |
 | `NFR-SEC-15`  | India-region data residency & cross-border transfer compliance                                   | Phase 5  | `docs/DEPLOYMENT-PLAN.md`                      | not started |
 | `NFR-SEC-16`  | Grievance Officer contact & <= 24 h ack / <= 15 d IT Rules SLA                                   | Phase 5  | `moderation-analytics`, `frontend`             | not started |
 | `NFR-PERF-01` | 4G page load LCP <= 2.5 s (p75), TTFB <= 600 ms (p95)                                            | Phase 5  | `frontend`, `backend`                          | not started |
@@ -249,8 +249,8 @@
 | ID       | Summary                                                                       | Phase    | Module                                                   | Status      |
 | :------- | :---------------------------------------------------------------------------- | :------- | :------------------------------------------------------- | :---------- |
 | `DM-USR` | Users table (UUIDv7, role, auth, buyer type, status, language, consent)       | Phase 1a | `identity-consent`, `migrations`                         | prototype   |
-| `DM-SLP` | SellerProfiles table (verification state, profile, privacy, guardian fields)  | Phase 1b | `seller-verification`, `profile-catalogue`, `migrations` | not started |
-| `DM-UDV` | UDIDVerifications table (attempts, encrypted/hashed ID, object key, decision) | Phase 1b | `seller-verification`, `migrations`                      | not started |
+| `DM-SLP` | SellerProfiles table (verification state, profile, privacy, guardian fields)  | Phase 1b | `seller-verification`, `profile-catalogue`, `migrations` | prototype   |
+| `DM-UDV` | UDIDVerifications table (attempts, encrypted/hashed ID, object key, decision) | Phase 1b | `seller-verification`, `migrations`                      | prototype   |
 | `DM-LST` | Listings table (Product/Service, price modes, FSSAI, FTS vector)              | Phase 1c | `profile-catalogue`, `search-discovery`, `migrations`    | not started |
 | `DM-INQ` | Inquiries table (need type, encrypted snapshot, state, expiry, reveal TTL)    | Phase 1d | `inquiry-visibility`, `migrations`                       | not started |
 | `DM-RPT` | Reports table (target, reason, priority, status, SLA timestamps)              | Phase 3  | `moderation-analytics`, `migrations`                     | not started |
@@ -264,7 +264,7 @@
 | :------ | :-------------------------------------------------------------------------------- | :------- | :-------------------------------------------- | :---------- |
 | `RK-01` | Blurry/low-res UDID upload pre-checks & ILLEGIBLE rejection flow                  | Phase 3  | `seller-verification`                         | not started |
 | `RK-02` | Forged/borrowed UDID fraud checks & second-reviewer rule                          | Phase 3  | `seller-verification`, `moderation-analytics` | not started |
-| `RK-03` | Duplicate UDID submission queued for reviewer resolution                          | Phase 1b | `seller-verification`                         | not started |
+| `RK-03` | Duplicate UDID submission queued for reviewer resolution                          | Phase 1b | `seller-verification`                         | prototype   |
 | `RK-04` | Temporary UDID expiry reminders, hiding, and inquiry expiry handling              | Phase 3  | `common/scheduler`, `seller-verification`     | not started |
 | `RK-05` | Late UDID renewal restores prior listing states without data loss                 | Phase 3  | `seller-verification`, `profile-catalogue`    | not started |
 | `RK-06` | Buyer spam caps, content screening, Seller block & auto-suspend                   | Phase 4  | `inquiry-visibility`                          | not started |
@@ -277,8 +277,8 @@
 | `RK-13` | Offline dispute disclaimers, Terms notice, safe-dealing guide & report flow       | Phase 1c | `frontend`, `moderation-analytics`            | not started |
 | `RK-14` | Non-guaranteed quality/food-safety wording ("Seller-declared" FSSAI & badge text) | Phase 1c | `profile-catalogue`, `frontend`               | not started |
 | `RK-15` | Food safety P1 report priority & immediate listing hide                           | Phase 3  | `moderation-analytics`                        | not started |
-| `RK-16` | UDID document isolation, encryption, short signed URLs, watermarking, audit       | Phase 1b | `providers/storage`, `seller-verification`    | not started |
-| `RK-17` | Never expose disability type/UDID publicly; Verified badge only                   | Phase 1b | `seller-verification`, `profile-catalogue`    | not started |
+| `RK-16` | UDID document isolation, encryption, short signed URLs, watermarking, audit       | Phase 1b | `providers/storage`, `seller-verification`    | prototype   |
+| `RK-17` | Never expose disability type/UDID publicly; Verified badge only                   | Phase 1b | `seller-verification`, `profile-catalogue`    | prototype   |
 | `RK-18` | Admin verification backlog SLA markers, escalation & staffing metric              | Phase 3  | `seller-verification`, `moderation-analytics` | not started |
 | `RK-19` | Portfolio screening, report & IT Rules takedown workflow                          | Phase 3  | `moderation-analytics`, `profile-catalogue`   | not started |
 | `RK-20` | Allow-listed sandboxed embeds & weekly broken-link checker                        | Phase 4  | `profile-catalogue`, `common/scheduler`       | not started |

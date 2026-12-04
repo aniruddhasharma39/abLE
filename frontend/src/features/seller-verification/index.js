@@ -1,2 +1,3 @@
-// Phase 0 empty feature skeleton (seller-verification).
-export {};
+export { SellerVerificationPage } from './SellerVerificationPage.jsx';
+export { AdminVerificationQueuePage } from './AdminVerificationQueuePage.jsx';
+export { verificationApi } from './api.js';

@@ -1,9 +1,16 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 
-const ROUTES = ['/', '/join/seller', '/join/buyer', '/login'];
+const ROUTES = [
+  '/',
+  '/join/seller',
+  '/join/buyer',
+  '/login',
+  '/seller/verification',
+  '/admin/verification',
+];
 
-test('Phase 1a routes have zero critical or serious axe-core violations in EN and HI', async ({
+test('Phase 1a/1b routes have zero critical or serious axe-core violations in EN and HI', async ({
   page,
 }) => {
   for (const route of ROUTES) {

@@ -10,11 +10,16 @@ import { newId } from './common/uuid.js';
 import { createAuditLogger } from './common/audit/index.js';
 import { createRbacGuards } from './common/rbac/index.js';
 import { createRateLimiter } from './common/rate-limit/index.js';
+import { createNotificationService } from './common/notifications/index.js';
 import { createConsoleSmsProvider } from './providers/sms/index.js';
 import { createConsoleEmailProvider } from './providers/email/index.js';
+import { createLocalStorageProvider } from './providers/storage/index.js';
+import { createStubMalwareScanner } from './providers/malware-scan/index.js';
+import { createManualUdidVerifier } from './providers/udid-verifier/index.js';
 import { identityConsentPlugin } from './modules/identity-consent/index.js';
 import { createIdentityRepository } from './modules/identity-consent/repository.js';
 import { sellerVerificationPlugin } from './modules/seller-verification/index.js';
+import { createVerificationRepository } from './modules/seller-verification/repository.js';
 import { profileCataloguePlugin } from './modules/profile-catalogue/index.js';
 import { searchDiscoveryPlugin } from './modules/search-discovery/index.js';
 import { inquiryVisibilityPlugin } from './modules/inquiry-visibility/index.js';
@@ -107,10 +112,24 @@ export async function buildApp(options = {}) {
 
   const db = options.db || null;
   const identityRepo = options.identityRepo || (db ? createIdentityRepository(db) : null);
+  const verificationRepo =
+    options.verificationRepo || (db ? createVerificationRepository(db) : null);
   const auditLogger = options.auditLogger || createAuditLogger();
   const rateLimiter = options.rateLimiter || createRateLimiter();
   const smsProvider = options.smsProvider || createConsoleSmsProvider();
   const emailProvider = options.emailProvider || createConsoleEmailProvider();
+  const storageProvider =
+    options.storageProvider ||
+    createLocalStorageProvider({
+      udidDir: env.UDID_STORAGE_DIR,
+      mediaDir: env.MEDIA_STORAGE_DIR,
+      signedUrlSecret: env.UDID_SIGNED_URL_SECRET,
+      ttlSeconds: env.UDID_SIGNED_URL_TTL_SECONDS,
+    });
+  const malwareScanner = options.malwareScanner || createStubMalwareScanner();
+  const udidVerifier = options.udidVerifier || createManualUdidVerifier();
+  const notificationService =
+    options.notificationService || createNotificationService({ emailProvider, smsProvider });
 
   const rbacGuards = identityRepo
     ? createRbacGuards({
@@ -131,7 +150,19 @@ export async function buildApp(options = {}) {
     env,
   });
 
-  await app.register(sellerVerificationPlugin, { prefix: '/api/v1/verification' });
+  await app.register(sellerVerificationPlugin, {
+    prefix: '/api/v1/verification',
+    repo: verificationRepo,
+    auditLogger,
+    storageProvider,
+    malwareScanner,
+    udidVerifier,
+    notificationService,
+    rbacGuards,
+    db,
+    env,
+  });
+
   await app.register(profileCataloguePlugin, { prefix: '/api/v1/catalogue' });
   await app.register(searchDiscoveryPlugin, { prefix: '/api/v1/search' });
   await app.register(inquiryVisibilityPlugin, { prefix: '/api/v1/inquiries' });

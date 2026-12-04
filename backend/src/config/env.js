@@ -45,11 +45,21 @@ const envSchema = {
       minLength: 1,
       default: './backend/.local-storage/media-public',
     },
+    UDID_SIGNED_URL_SECRET: {
+      type: 'string',
+      minLength: 16,
+      default: 'dev-only-change-me-udid-signed-url-secret-32ch',
+    },
     UDID_SIGNED_URL_TTL_SECONDS: {
       type: 'integer',
       minimum: 1,
       maximum: 300,
       default: 300,
+    },
+    UDID_FIELD_ENCRYPTION_KEY: {
+      type: 'string',
+      pattern: '^[0-9a-fA-F]{64}$',
+      default: '0000000000000000000000000000000000000000000000000000000000000000',
     },
   },
   required: ['NODE_ENV', 'HOST', 'PORT', 'DATABASE_URL'],
@@ -85,6 +95,8 @@ export function loadEnv(source = process.env) {
     JWT_REFRESH_SECRET: candidate.JWT_REFRESH_SECRET,
     UDID_STORAGE_DIR: candidate.UDID_STORAGE_DIR,
     MEDIA_STORAGE_DIR: candidate.MEDIA_STORAGE_DIR,
+    UDID_SIGNED_URL_SECRET: candidate.UDID_SIGNED_URL_SECRET,
     UDID_SIGNED_URL_TTL_SECONDS: candidate.UDID_SIGNED_URL_TTL_SECONDS,
+    UDID_FIELD_ENCRYPTION_KEY: candidate.UDID_FIELD_ENCRYPTION_KEY,
   });
 }

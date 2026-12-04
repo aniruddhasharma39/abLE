@@ -1,8 +1,8 @@
-import { useEffect, useState } from 'react';
+import { Suspense, lazy, useEffect, useState } from 'react';
 import { IntlProvider, FormattedMessage, useIntl } from 'react-intl';
 import { Link, Route, Routes, useNavigate } from 'react-router';
 import { Button } from 'react-aria-components';
-import { LANGUAGES } from '@divyang/shared';
+import { ADMIN_SCOPES, LANGUAGES, USER_ROLES } from '@divyang/shared';
 import enMessages from './i18n/en.json';
 import hiMessages from './i18n/hi.json';
 import { APP_ROUTES } from './routes/index.js';
@@ -12,6 +12,14 @@ import {
   RegisterBuyerPage,
   RegisterSellerPage,
 } from './features/identity-consent/index.js';
+import { SellerVerificationPage } from './features/seller-verification/index.js';
+
+// Code-split Admin route area per TECH-STACK.md & NFR-PERF-06.
+const AdminVerificationQueuePage = lazy(() =>
+  import('./features/seller-verification/AdminVerificationQueuePage.jsx').then((m) => ({
+    default: m.AdminVerificationQueuePage,
+  })),
+);
 
 const MESSAGES = {
   [LANGUAGES.EN]: enMessages,
@@ -52,8 +60,24 @@ function AppShell({ locale, setLocale }) {
 
   function handleSessionEstablished(nextSession) {
     setSession(nextSession);
-    navigate(APP_ROUTES.ACCOUNT);
+    if (nextSession?.user?.role === USER_ROLES.SELLER) {
+      navigate(APP_ROUTES.SELLER_VERIFICATION);
+    } else if (
+      nextSession?.user?.role === USER_ROLES.ADMIN &&
+      (nextSession.user.adminScopes?.includes(ADMIN_SCOPES.REVIEWER) ||
+        nextSession.user.adminScopes?.includes(ADMIN_SCOPES.SUPER_ADMIN))
+    ) {
+      navigate(APP_ROUTES.ADMIN_VERIFICATION);
+    } else {
+      navigate(APP_ROUTES.ACCOUNT);
+    }
   }
+
+  const isSeller = session?.user?.role === USER_ROLES.SELLER;
+  const isAdminReviewer =
+    session?.user?.role === USER_ROLES.ADMIN &&
+    (session.user.adminScopes?.includes(ADMIN_SCOPES.REVIEWER) ||
+      session.user.adminScopes?.includes(ADMIN_SCOPES.SUPER_ADMIN));
 
   return (
     <div className="flex min-h-screen flex-col bg-white text-slate-900">
@@ -90,6 +114,22 @@ function AppShell({ locale, setLocale }) {
               >
                 <FormattedMessage id="app.joinBuyerCta" />
               </Link>
+              {isSeller ? (
+                <Link
+                  to={APP_ROUTES.SELLER_VERIFICATION}
+                  className="inline-flex min-h-11 items-center px-2 underline"
+                >
+                  <FormattedMessage id="app.sellerVerificationCta" />
+                </Link>
+              ) : null}
+              {isAdminReviewer ? (
+                <Link
+                  to={APP_ROUTES.ADMIN_VERIFICATION}
+                  className="inline-flex min-h-11 items-center px-2 underline"
+                >
+                  <FormattedMessage id="app.adminQueueCta" />
+                </Link>
+              ) : null}
               {session ? (
                 <Link
                   to={APP_ROUTES.ACCOUNT}
@@ -135,29 +175,45 @@ function AppShell({ locale, setLocale }) {
       </header>
 
       <main id="main-content" tabIndex={-1} className="mx-auto w-full max-w-5xl flex-1 px-4 py-8">
-        <Routes>
-          <Route path={APP_ROUTES.HOME} element={<HomePage />} />
-          <Route
-            path={APP_ROUTES.JOIN_BUYER}
-            element={
-              <RegisterBuyerPage locale={locale} onSessionEstablished={handleSessionEstablished} />
-            }
-          />
-          <Route
-            path={APP_ROUTES.JOIN_SELLER}
-            element={
-              <RegisterSellerPage locale={locale} onSessionEstablished={handleSessionEstablished} />
-            }
-          />
-          <Route
-            path={APP_ROUTES.LOGIN}
-            element={<LoginPage onSessionEstablished={handleSessionEstablished} />}
-          />
-          <Route
-            path={APP_ROUTES.ACCOUNT}
-            element={<AccountPage session={session} onSignOut={() => setSession(null)} />}
-          />
-        </Routes>
+        <Suspense fallback={<p>...</p>}>
+          <Routes>
+            <Route path={APP_ROUTES.HOME} element={<HomePage />} />
+            <Route
+              path={APP_ROUTES.JOIN_BUYER}
+              element={
+                <RegisterBuyerPage
+                  locale={locale}
+                  onSessionEstablished={handleSessionEstablished}
+                />
+              }
+            />
+            <Route
+              path={APP_ROUTES.JOIN_SELLER}
+              element={
+                <RegisterSellerPage
+                  locale={locale}
+                  onSessionEstablished={handleSessionEstablished}
+                />
+              }
+            />
+            <Route
+              path={APP_ROUTES.LOGIN}
+              element={<LoginPage onSessionEstablished={handleSessionEstablished} />}
+            />
+            <Route
+              path={APP_ROUTES.ACCOUNT}
+              element={<AccountPage session={session} onSignOut={() => setSession(null)} />}
+            />
+            <Route
+              path={APP_ROUTES.SELLER_VERIFICATION}
+              element={<SellerVerificationPage session={session} />}
+            />
+            <Route
+              path={APP_ROUTES.ADMIN_VERIFICATION}
+              element={<AdminVerificationQueuePage session={session} />}
+            />
+          </Routes>
+        </Suspense>
       </main>
 
       <footer className="border-t border-slate-200 bg-slate-50 px-4 py-4 text-sm text-slate-700">
