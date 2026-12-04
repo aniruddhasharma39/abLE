@@ -10,6 +10,11 @@ import {
   SellerVerificationPage,
   verificationApi,
 } from '../src/features/seller-verification/index.js';
+import {
+  ListingDetailPage,
+  SellerListingsPage,
+  catalogueApi,
+} from '../src/features/profile-catalogue/index.js';
 
 describe('@divyang/frontend Phase 1a & 1b UI', () => {
   it('renders semantic landmarks, separate Seller/Buyer CTAs, and switches EN/HI cleanly', () => {
@@ -186,5 +191,97 @@ describe('@divyang/frontend Phase 1a & 1b UI', () => {
       'true',
     );
     spy.mockRestore();
+  });
+
+  it('loads DB categories and defaults new listings to MASKED Price on Request with FR-BND-03 disclaimer', async () => {
+    const catSpy = vi.spyOn(catalogueApi, 'listCategories').mockResolvedValue({
+      categories: [
+        {
+          categoryId: '11111111-1111-4111-8111-111111111106',
+          type: 'PRODUCT',
+          slug: 'food-products',
+          nameEn: 'Food Products',
+          nameHi: 'खाद्य उत्पाद',
+        },
+      ],
+    });
+    const listSpy = vi.spyOn(catalogueApi, 'listMyListings').mockResolvedValue({ listings: [] });
+
+    render(
+      <MemoryRouter>
+        <IntlProvider locale="en" messages={enMessages}>
+          <SellerListingsPage
+            locale="en"
+            session={{
+              accessToken: 'sel-tok',
+              user: {
+                userId: '01900000-0000-7000-8000-000000000003',
+                role: USER_ROLES.SELLER,
+              },
+            }}
+          />
+        </IntlProvider>
+      </MemoryRouter>,
+    );
+
+    expect(await screen.findByRole('option', { name: 'Food Products' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Price visibility mode')).toHaveValue('MASKED');
+    expect(
+      screen.getByLabelText('Seller-declared FSSAI registration number (14 digits, optional)'),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        'Payments and delivery are agreed directly between buyer and seller. The platform is not a party to the transaction.',
+      ),
+    ).toBeInTheDocument();
+
+    catSpy.mockRestore();
+    listSpy.mockRestore();
+  });
+
+  it('renders ListingDetailPage with MASKED Price on Request, Seller-declared FSSAI, and FR-BND-03 disclaimer', async () => {
+    const detailSpy = vi.spyOn(catalogueApi, 'getPublicListing').mockResolvedValue({
+      listing: {
+        listingId: '33333333-3333-4333-8333-333333333301',
+        sellerId: '44444444-4444-4444-8444-444444444401',
+        sellerName: 'Meera Foods',
+        sellerVerificationState: VERIFICATION_STATES.APPROVED,
+        verifiedBadgeText: 'Verified by platform staff',
+        type: 'PRODUCT',
+        categoryId: '11111111-1111-4111-8111-111111111106',
+        categorySlug: 'food-products',
+        categoryNameEn: 'Food Products',
+        categoryNameHi: 'खाद्य उत्पाद',
+        title: 'Millet Laddoo Pack',
+        description: 'Homemade festive snacks.',
+        tags: [],
+        status: 'ACTIVE',
+        priceMode: 'MASKED',
+        priceDisplay: 'Price on Request',
+        fssaiNumber: '12345678901234',
+        fssaiDisplayLabel: 'Seller-declared FSSAI no.',
+        sampleLinks: [],
+        images: [],
+        disclaimer:
+          'Payments and delivery are agreed directly between buyer and seller. The platform is not a party to the transaction.',
+      },
+    });
+
+    render(
+      <MemoryRouter initialEntries={['/listings/33333333-3333-4333-8333-333333333301']}>
+        <IntlProvider locale="en" messages={enMessages}>
+          <ListingDetailPage locale="en" />
+        </IntlProvider>
+      </MemoryRouter>,
+    );
+
+    expect(await screen.findByText('Price on Request')).toBeInTheDocument();
+    expect(screen.getByText('Seller-declared FSSAI no.: 12345678901234')).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        'Payments and delivery are agreed directly between buyer and seller. The platform is not a party to the transaction.',
+      ),
+    ).toBeInTheDocument();
+    detailSpy.mockRestore();
   });
 });

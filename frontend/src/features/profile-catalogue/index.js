@@ -1,2 +1,5 @@
-// Phase 0 empty feature skeleton (profile-catalogue).
-export {};
+export { catalogueApi, resolveMediaSrc } from './api.js';
+export { SellerProfileEditorPage } from './SellerProfileEditorPage.jsx';
+export { SellerListingsPage } from './SellerListingsPage.jsx';
+export { PublicProfilePage } from './PublicProfilePage.jsx';
+export { ListingDetailPage } from './ListingDetailPage.jsx';

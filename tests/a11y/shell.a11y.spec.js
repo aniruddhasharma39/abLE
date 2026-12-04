@@ -8,6 +8,8 @@ const ROUTES = [
   '/login',
   '/seller/verification',
   '/admin/verification',
+  '/seller/profile',
+  '/seller/listings',
 ];
 
 test('Phase 1a/1b routes have zero critical or serious axe-core violations in EN and HI', async ({

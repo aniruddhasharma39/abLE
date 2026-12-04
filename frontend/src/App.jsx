@@ -13,6 +13,12 @@ import {
   RegisterSellerPage,
 } from './features/identity-consent/index.js';
 import { SellerVerificationPage } from './features/seller-verification/index.js';
+import {
+  ListingDetailPage,
+  PublicProfilePage,
+  SellerListingsPage,
+  SellerProfileEditorPage,
+} from './features/profile-catalogue/index.js';
 
 // Code-split Admin route area per TECH-STACK.md & NFR-PERF-06.
 const AdminVerificationQueuePage = lazy(() =>
@@ -115,12 +121,26 @@ function AppShell({ locale, setLocale }) {
                 <FormattedMessage id="app.joinBuyerCta" />
               </Link>
               {isSeller ? (
-                <Link
-                  to={APP_ROUTES.SELLER_VERIFICATION}
-                  className="inline-flex min-h-11 items-center px-2 underline"
-                >
-                  <FormattedMessage id="app.sellerVerificationCta" />
-                </Link>
+                <>
+                  <Link
+                    to={APP_ROUTES.SELLER_VERIFICATION}
+                    className="inline-flex min-h-11 items-center px-2 underline"
+                  >
+                    <FormattedMessage id="app.sellerVerificationCta" />
+                  </Link>
+                  <Link
+                    to={APP_ROUTES.SELLER_PROFILE}
+                    className="inline-flex min-h-11 items-center px-2 underline"
+                  >
+                    <FormattedMessage id="app.sellerProfileCta" />
+                  </Link>
+                  <Link
+                    to={APP_ROUTES.SELLER_LISTINGS}
+                    className="inline-flex min-h-11 items-center px-2 underline"
+                  >
+                    <FormattedMessage id="app.sellerListingsCta" />
+                  </Link>
+                </>
               ) : null}
               {isAdminReviewer ? (
                 <Link
@@ -211,6 +231,22 @@ function AppShell({ locale, setLocale }) {
             <Route
               path={APP_ROUTES.ADMIN_VERIFICATION}
               element={<AdminVerificationQueuePage session={session} />}
+            />
+            <Route
+              path={APP_ROUTES.SELLER_PROFILE}
+              element={<SellerProfileEditorPage session={session} />}
+            />
+            <Route
+              path={APP_ROUTES.SELLER_LISTINGS}
+              element={<SellerListingsPage session={session} locale={locale} />}
+            />
+            <Route
+              path={APP_ROUTES.PUBLIC_PROFILE}
+              element={<PublicProfilePage session={session} locale={locale} />}
+            />
+            <Route
+              path={APP_ROUTES.LISTING_DETAIL}
+              element={<ListingDetailPage session={session} locale={locale} />}
             />
           </Routes>
         </Suspense>

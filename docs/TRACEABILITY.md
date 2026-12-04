@@ -5,12 +5,12 @@
 
 ## 1. Platform Boundaries (`FR-BND`)
 
-| ID          | Summary                                                | Phase    | Module                          | Status      |
-| :---------- | :----------------------------------------------------- | :------- | :------------------------------ | :---------- |
-| `FR-BND-01` | No payment/deposit/fund processing                     | Phase 1a | All (Invariant)                 | prototype   |
-| `FR-BND-02` | No payment gateway, checkout, escrow, logistics API    | Phase 1a | All (Invariant)                 | prototype   |
-| `FR-BND-03` | Non-transactional disclaimer on every price/quote page | Phase 1c | `profile-catalogue`, `frontend` | not started |
-| `FR-BND-04` | No Order, Payment, or Invoice entity in data model     | Phase 1a | `backend/migrations`            | prototype   |
+| ID          | Summary                                                | Phase    | Module                          | Status    |
+| :---------- | :----------------------------------------------------- | :------- | :------------------------------ | :-------- |
+| `FR-BND-01` | No payment/deposit/fund processing                     | Phase 1a | All (Invariant)                 | prototype |
+| `FR-BND-02` | No payment gateway, checkout, escrow, logistics API    | Phase 1a | All (Invariant)                 | prototype |
+| `FR-BND-03` | Non-transactional disclaimer on every price/quote page | Phase 1c | `profile-catalogue`, `frontend` | prototype |
+| `FR-BND-04` | No Order, Payment, or Invoice entity in data model     | Phase 1a | `backend/migrations`            | prototype |
 
 ## 2. System Architecture (`SA`)
 
@@ -67,12 +67,12 @@
 
 | ID           | Summary                                                                                         | Phase    | Module                                      | Status      |
 | :----------- | :---------------------------------------------------------------------------------------------- | :------- | :------------------------------------------ | :---------- |
-| `FR-PROF-01` | Profile fields (banner, photo, name, headline, tags, bio, city/state, experience, availability) | Phase 1c | `profile-catalogue`                         | not started |
-| `FR-PROF-02` | Availability status (`Available`, `Limited`, `Not Taking Orders`) as text                       | Phase 1c | `profile-catalogue`, `frontend`             | not started |
-| `FR-PROF-03` | Image uploads (<= 10 MB, gallery <= 30) with mandatory alt text (<= 250 chars)                  | Phase 1c | `profile-catalogue`, `providers/storage`    | not started |
+| `FR-PROF-01` | Profile fields (banner, photo, name, headline, tags, bio, city/state, experience, availability) | Phase 1c | `profile-catalogue`                         | prototype   |
+| `FR-PROF-02` | Availability status (`Available`, `Limited`, `Not Taking Orders`) as text                       | Phase 1c | `profile-catalogue`, `frontend`             | prototype   |
+| `FR-PROF-03` | Image uploads (<= 10 MB, gallery <= 30) with mandatory alt text (<= 250 chars)                  | Phase 1c | `profile-catalogue`, `providers/storage`    | prototype   |
 | `FR-PROF-04` | Up to 10 allow-listed audio/video embed links (oEmbed, click-to-load)                           | Phase 4  | `profile-catalogue`, `frontend`             | not started |
 | `FR-PROF-05` | Title + transcript/caption link on media; missing transcript warning                            | Phase 4  | `profile-catalogue`, `frontend`             | not started |
-| `FR-PROF-06` | Profile publicly visible only when Approved and >= 1 listing or >= 3 portfolio items            | Phase 1c | `profile-catalogue`                         | not started |
+| `FR-PROF-06` | Profile publicly visible only when Approved and >= 1 listing or >= 3 portfolio items            | Phase 1c | `profile-catalogue`                         | prototype   |
 | `FR-PROF-07` | Automated text/image edit screen holding previous version live                                  | Phase 3  | `profile-catalogue`, `moderation-analytics` | not started |
 | `FR-PROF-08` | Editable shareable slug (`/s/<slug>`, 1/30d, 90-day 301 redirect)                               | Phase 4  | `profile-catalogue`                         | not started |
 | `FR-PROF-09` | Assisted operation profile editor & Seller-controlled "Managed by" toggle                       | Phase 2  | `profile-catalogue`, `frontend`             | not started |
@@ -81,26 +81,26 @@
 
 | ID          | Summary                                                                                                | Phase    | Module                                      | Status      |
 | :---------- | :----------------------------------------------------------------------------------------------------- | :------- | :------------------------------------------ | :---------- |
-| `FR-CAT-01` | Product/Service listing states (`Draft`, `Active`, `Paused`, `Removed`, `Hidden by Admin`)             | Phase 1c | `profile-catalogue`                         | not started |
-| `FR-CAT-02` | Common listing fields (title, category, description, 1–10 images w/ alt, origin, tags, price mode)     | Phase 1c | `profile-catalogue`                         | not started |
-| `FR-CAT-03` | Seeded & Admin-extensible Product categories                                                           | Phase 1c | `profile-catalogue`, `moderation-analytics` | not started |
-| `FR-CAT-04` | Product fields (MOQ, lead time, shipping scope, customization, corporate bulk, capacity)               | Phase 1c | `profile-catalogue`                         | not started |
-| `FR-CAT-05` | Optional 14-digit seller-declared FSSAI number for Food Products (no "Verified" claim)                 | Phase 1c | `profile-catalogue`, `frontend`             | not started |
-| `FR-CAT-06` | Seeded & Admin-extensible Service categories loaded from DB                                            | Phase 1c | `profile-catalogue`                         | not started |
-| `FR-CAT-07` | Service fields (sample link, travel radius/online, event types, calendar window, group size, duration) | Phase 1c | `profile-catalogue`                         | not started |
-| `FR-CAT-08` | Edit, pause, resume & 30-day soft-delete own listings (inquiries remain answerable)                    | Phase 1c | `profile-catalogue`                         | not started |
+| `FR-CAT-01` | Product/Service listing states (`Draft`, `Active`, `Paused`, `Removed`, `Hidden by Admin`)             | Phase 1c | `profile-catalogue`                         | prototype   |
+| `FR-CAT-02` | Common listing fields (title, category, description, 1–10 images w/ alt, origin, tags, price mode)     | Phase 1c | `profile-catalogue`                         | prototype   |
+| `FR-CAT-03` | Seeded & Admin-extensible Product categories                                                           | Phase 1c | `profile-catalogue`, `moderation-analytics` | prototype   |
+| `FR-CAT-04` | Product fields (MOQ, lead time, shipping scope, customization, corporate bulk, capacity)               | Phase 1c | `profile-catalogue`                         | prototype   |
+| `FR-CAT-05` | Optional 14-digit seller-declared FSSAI number for Food Products (no "Verified" claim)                 | Phase 1c | `profile-catalogue`, `frontend`             | prototype   |
+| `FR-CAT-06` | Seeded & Admin-extensible Service categories loaded from DB                                            | Phase 1c | `profile-catalogue`                         | prototype   |
+| `FR-CAT-07` | Service fields (sample link, travel radius/online, event types, calendar window, group size, duration) | Phase 1c | `profile-catalogue`                         | prototype   |
+| `FR-CAT-08` | Edit, pause, resume & 30-day soft-delete own listings (inquiries remain answerable)                    | Phase 1c | `profile-catalogue`                         | prototype   |
 | `FR-CAT-09` | Material edits on Active listing trigger automated moderation screen                                   | Phase 3  | `profile-catalogue`, `moderation-analytics` | not started |
-| `FR-CAT-10` | Non-transactional disclaimer present in DOM & read by screen readers on every listing                  | Phase 1c | `frontend`                                  | not started |
+| `FR-CAT-10` | Non-transactional disclaimer present in DOM & read by screen readers on every listing                  | Phase 1c | `frontend`                                  | prototype   |
 | `FR-CAT-11` | Limit of 100 active listings per Seller                                                                | Phase 4  | `profile-catalogue`                         | not started |
 
 ### 3.5 Privacy & Visibility Engine (`FR-PRIV`)
 
 | ID           | Summary                                                                                     | Phase    | Module                                                        | Status      |
 | :----------- | :------------------------------------------------------------------------------------------ | :------- | :------------------------------------------------------------ | :---------- |
-| `FR-PRIV-01` | `PUBLIC_FIXED` price display with INR unit                                                  | Phase 1c | `profile-catalogue`, `inquiry-visibility`                     | not started |
-| `FR-PRIV-02` | `STARTING_FROM_RANGE` ("From ₹X" or "₹X – ₹Y", `X < Y`)                                     | Phase 1c | `profile-catalogue`, `inquiry-visibility`                     | not started |
-| `FR-PRIV-03` | `MASKED` ("Price on Request"); stored price never sent to client                            | Phase 1c | `profile-catalogue`, `inquiry-visibility`, `search-discovery` | not started |
-| `FR-PRIV-04` | Defaults: new listing `MASKED`, new profile `GATED`                                         | Phase 1c | `profile-catalogue`, `inquiry-visibility`                     | not started |
+| `FR-PRIV-01` | `PUBLIC_FIXED` price display with INR unit                                                  | Phase 1c | `profile-catalogue`, `inquiry-visibility`                     | prototype   |
+| `FR-PRIV-02` | `STARTING_FROM_RANGE` ("From ₹X" or "₹X – ₹Y", `X < Y`)                                     | Phase 1c | `profile-catalogue`, `inquiry-visibility`                     | prototype   |
+| `FR-PRIV-03` | `MASKED` ("Price on Request"); stored price never sent to client                            | Phase 1c | `profile-catalogue`, `inquiry-visibility`, `search-discovery` | prototype   |
+| `FR-PRIV-04` | Defaults: new listing `MASKED`, new profile `GATED`                                         | Phase 1c | `profile-catalogue`, `inquiry-visibility`                     | prototype   |
 | `FR-PRIV-05` | `PUBLIC_TO_LOGGED_IN` contact shown to verified Buyers only (never Guests or other Sellers) | Phase 1d | `inquiry-visibility`, `profile-catalogue`                     | not started |
 | `FR-PRIV-06` | `GATED` contact withheld everywhere until Seller accepts Buyer inquiry                      | Phase 1d | `inquiry-visibility`                                          | not started |
 | `FR-PRIV-07` | Seller channel selection (`phone`, `email`, `whatsapp`) for reveal                          | Phase 1d | `inquiry-visibility`                                          | not started |
@@ -163,19 +163,19 @@
 
 | ID          | Summary                                                                           | Phase    | Module                                                     | Status      |
 | :---------- | :-------------------------------------------------------------------------------- | :------- | :--------------------------------------------------------- | :---------- |
-| `IF-UI-01`  | Responsive layout: zero horizontal scroll at 320 px / 400% zoom                   | Phase 1c | `frontend`                                                 | not started |
-| `IF-UI-02`  | Touch targets `>= 44 x 44 CSS px` with `>= 8 px` spacing                          | Phase 1c | `frontend`                                                 | not started |
+| `IF-UI-01`  | Responsive layout: zero horizontal scroll at 320 px / 400% zoom                   | Phase 1c | `frontend`                                                 | prototype   |
+| `IF-UI-02`  | Touch targets `>= 44 x 44 CSS px` with `>= 8 px` spacing                          | Phase 1c | `frontend`                                                 | prototype   |
 | `IF-UI-03`  | Usable at 200% text size + Normal/Large/Extra Large switcher                      | Phase 4  | `frontend`                                                 | not started |
-| `IF-UI-04`  | Colour contrast (`>= 4.5:1` text, `>= 3:1` UI); status never colour-only          | Phase 1c | `frontend`                                                 | not started |
+| `IF-UI-04`  | Colour contrast (`>= 4.5:1` text, `>= 3:1` UI); status never colour-only          | Phase 1c | `frontend`                                                 | prototype   |
 | `IF-UI-05`  | Persisted high-contrast theme (`>= 7:1` body text)                                | Phase 4  | `frontend`                                                 | not started |
-| `IF-UI-06`  | `prefers-reduced-motion` disables animations/auto-moving content                  | Phase 1c | `frontend`                                                 | not started |
-| `IF-UI-07`  | EN + HI language switch reachable in `<= 1` action; `lang` attributes set         | Phase 1c | `frontend/src/i18n`                                        | not started |
-| `IF-UI-08`  | Accessible form labels, `aria-describedby` inline errors, focusable error summary | Phase 1c | `frontend/src/components`                                  | not started |
+| `IF-UI-06`  | `prefers-reduced-motion` disables animations/auto-moving content                  | Phase 1c | `frontend`                                                 | prototype   |
+| `IF-UI-07`  | EN + HI language switch reachable in `<= 1` action; `lang` attributes set         | Phase 1c | `frontend/src/i18n`                                        | prototype   |
+| `IF-UI-08`  | Accessible form labels, `aria-describedby` inline errors, focusable error summary | Phase 1c | `frontend/src/components`                                  | prototype   |
 | `IF-UI-09`  | Plain language (Flesch-Kincaid <= 8, one task per onboarding screen)              | Phase 5  | `frontend`                                                 | not started |
 | `IF-UI-10`  | Session timeout warning (`>= 2 min`) + 30 s draft auto-save                       | Phase 4  | `frontend`                                                 | not started |
 | `IF-UI-11`  | Native mobile accessibility APIs (Android/iOS)                                    | Deferred | N/A (`AM-01`)                                              | deferred    |
 | `IF-UI-12`  | Disability-sensitive person-first copy reviewed by advisory panel                 | Phase 5  | `frontend/src/i18n`                                        | not started |
-| `IF-MED-01` | Platform stores images only; zero audio/video upload endpoint                     | Phase 1c | `profile-catalogue`, `providers/storage`                   | not started |
+| `IF-MED-01` | Platform stores images only; zero audio/video upload endpoint                     | Phase 1c | `profile-catalogue`, `providers/storage`                   | prototype   |
 | `IF-MED-02` | Allow-listed media embed hosts only (YouTube, Vimeo, SoundCloud, Instagram)       | Phase 4  | `profile-catalogue`                                        | not started |
 | `IF-MED-03` | Privacy-enhanced sandboxed lazy iframes, click-to-play, strict CSP frame-src      | Phase 4  | `frontend`, `backend`                                      | not started |
 | `IF-MED-04` | Embed title and text alternative warning                                          | Phase 4  | `frontend`                                                 | not started |
@@ -197,9 +197,9 @@
 | `NFR-ACC-01`  | WCAG 2.1 AA conformance (target 2.2 AA), 0 critical/serious axe violations in CI                 | Phase 1e | `frontend`, `tests/a11y`                       | not started |
 | `NFR-ACC-02`  | P0 flows verified on NVDA+Firefox, JAWS+Chrome, VoiceOver+Safari, TalkBack+Chrome (`ACC-T2`)     | Phase 5  | `tests/a11y`                                   | not started |
 | `NFR-ACC-03`  | Full keyboard operability, `>= 2 px` `3:1` focus indicator, skip link, zero traps                | Phase 1e | `frontend`, `tests/a11y`                       | not started |
-| `NFR-ACC-04`  | Semantic landmarks, heading hierarchy, WAI-ARIA 1.2                                              | Phase 1c | `frontend`                                     | not started |
+| `NFR-ACC-04`  | Semantic landmarks, heading hierarchy, WAI-ARIA 1.2                                              | Phase 1c | `frontend`                                     | prototype   |
 | `NFR-ACC-05`  | OS voice dictation compatibility; visible labels match accessible names                          | Phase 1e | `frontend`                                     | not started |
-| `NFR-ACC-06`  | Externalized ICU strings, UTF-8, 40% text expansion, RTL readiness, self-hosted Devanagari fonts | Phase 1c | `frontend/src/i18n`                            | not started |
+| `NFR-ACC-06`  | Externalized ICU strings, UTF-8, 40% text expansion, RTL readiness, self-hosted Devanagari fonts | Phase 1c | `frontend/src/i18n`                            | prototype   |
 | `NFR-ACC-07`  | Zero-code locale extensibility for 10 additional Indian languages                                | Phase 4  | `frontend/src/i18n`                            | not started |
 | `NFR-ACC-08`  | User pause/extend/disable for time limits and moving content                                     | Phase 4  | `frontend`                                     | not started |
 | `NFR-ACC-09`  | Single-pointer alternatives for gestures/drag-and-drop                                           | Phase 4  | `frontend`                                     | not started |
@@ -251,7 +251,7 @@
 | `DM-USR` | Users table (UUIDv7, role, auth, buyer type, status, language, consent)       | Phase 1a | `identity-consent`, `migrations`                         | prototype   |
 | `DM-SLP` | SellerProfiles table (verification state, profile, privacy, guardian fields)  | Phase 1b | `seller-verification`, `profile-catalogue`, `migrations` | prototype   |
 | `DM-UDV` | UDIDVerifications table (attempts, encrypted/hashed ID, object key, decision) | Phase 1b | `seller-verification`, `migrations`                      | prototype   |
-| `DM-LST` | Listings table (Product/Service, price modes, FSSAI, FTS vector)              | Phase 1c | `profile-catalogue`, `search-discovery`, `migrations`    | not started |
+| `DM-LST` | Listings table (Product/Service, price modes, FSSAI, FTS vector)              | Phase 1c | `profile-catalogue`, `search-discovery`, `migrations`    | prototype   |
 | `DM-INQ` | Inquiries table (need type, encrypted snapshot, state, expiry, reveal TTL)    | Phase 1d | `inquiry-visibility`, `migrations`                       | not started |
 | `DM-RPT` | Reports table (target, reason, priority, status, SLA timestamps)              | Phase 3  | `moderation-analytics`, `migrations`                     | not started |
 | `DM-AUD` | AuditLogs table (monotonic ID, actor, on_behalf_of, hashes, IP, request ID)   | Phase 1a | `common/audit`, `migrations`                             | prototype   |
@@ -274,8 +274,8 @@
 | `RK-10` | Unanswered inquiry reminders, 7d expiry, private Seller response rate             | Phase 1d | `inquiry-visibility`, `common/scheduler`      | not started |
 | `RK-11` | Assisted operation, Hindi UI, accessible UX for digital literacy barriers         | Phase 2  | `identity-consent`, `frontend`                | not started |
 | `RK-12` | Guardian misuse guardrails (audit actor/on_behalf_of, UDID lock, revoke)          | Phase 2  | `identity-consent`, `common/audit`            | not started |
-| `RK-13` | Offline dispute disclaimers, Terms notice, safe-dealing guide & report flow       | Phase 1c | `frontend`, `moderation-analytics`            | not started |
-| `RK-14` | Non-guaranteed quality/food-safety wording ("Seller-declared" FSSAI & badge text) | Phase 1c | `profile-catalogue`, `frontend`               | not started |
+| `RK-13` | Offline dispute disclaimers, Terms notice, safe-dealing guide & report flow       | Phase 1c | `frontend`, `moderation-analytics`            | prototype   |
+| `RK-14` | Non-guaranteed quality/food-safety wording ("Seller-declared" FSSAI & badge text) | Phase 1c | `profile-catalogue`, `frontend`               | prototype   |
 | `RK-15` | Food safety P1 report priority & immediate listing hide                           | Phase 3  | `moderation-analytics`                        | not started |
 | `RK-16` | UDID document isolation, encryption, short signed URLs, watermarking, audit       | Phase 1b | `providers/storage`, `seller-verification`    | prototype   |
 | `RK-17` | Never expose disability type/UDID publicly; Verified badge only                   | Phase 1b | `seller-verification`, `profile-catalogue`    | prototype   |
@@ -293,8 +293,8 @@
 
 | Reference                                               | Scope                                                                           | Phase    | Module / Doc                                           | Status            |
 | :------------------------------------------------------ | :------------------------------------------------------------------------------ | :------- | :----------------------------------------------------- | :---------------- |
-| Supporting Entity: `Categories`                         | Seeded Product/Service taxonomy (`PRODUCT`/`SERVICE`, `name_en`, `name_hi`)     | Phase 1c | `profile-catalogue`, `migrations`                      | not started       |
-| Supporting Entity: `MediaAssets`                        | Uploaded image metadata, alt text, private/public object keys                   | Phase 1c | `profile-catalogue`, `providers/storage`, `migrations` | not started       |
+| Supporting Entity: `Categories`                         | Seeded Product/Service taxonomy (`PRODUCT`/`SERVICE`, `name_en`, `name_hi`)     | Phase 1c | `profile-catalogue`, `migrations`                      | prototype         |
+| Supporting Entity: `MediaAssets`                        | Uploaded image metadata, alt text, private/public object keys                   | Phase 1c | `profile-catalogue`, `providers/storage`, `migrations` | prototype         |
 | Supporting Entity: `ConsentRecords`                     | DPDP itemized consent grants and withdrawals                                    | Phase 1a | `identity-consent`, `migrations`                       | prototype         |
 | Supporting Entity: `Notifications`                      | In-app notification inbox & email/SMS delivery state                            | Phase 1d | `common/notifications`, `migrations`                   | not started       |
 | Supporting Entity: `SellerBlocks`                       | Seller-to-Buyer block pairs                                                     | Phase 3  | `inquiry-visibility`, `migrations`                     | not started       |

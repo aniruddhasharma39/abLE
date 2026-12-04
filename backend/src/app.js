@@ -21,6 +21,7 @@ import { createIdentityRepository } from './modules/identity-consent/repository.
 import { sellerVerificationPlugin } from './modules/seller-verification/index.js';
 import { createVerificationRepository } from './modules/seller-verification/repository.js';
 import { profileCataloguePlugin } from './modules/profile-catalogue/index.js';
+import { createProfileCatalogueRepository } from './modules/profile-catalogue/repository.js';
 import { searchDiscoveryPlugin } from './modules/search-discovery/index.js';
 import { inquiryVisibilityPlugin } from './modules/inquiry-visibility/index.js';
 import { moderationAnalyticsPlugin } from './modules/moderation-analytics/index.js';
@@ -114,6 +115,7 @@ export async function buildApp(options = {}) {
   const identityRepo = options.identityRepo || (db ? createIdentityRepository(db) : null);
   const verificationRepo =
     options.verificationRepo || (db ? createVerificationRepository(db) : null);
+  const catalogueRepo = options.catalogueRepo || (db ? createProfileCatalogueRepository(db) : null);
   const auditLogger = options.auditLogger || createAuditLogger();
   const rateLimiter = options.rateLimiter || createRateLimiter();
   const smsProvider = options.smsProvider || createConsoleSmsProvider();
@@ -163,7 +165,16 @@ export async function buildApp(options = {}) {
     env,
   });
 
-  await app.register(profileCataloguePlugin, { prefix: '/api/v1/catalogue' });
+  await app.register(profileCataloguePlugin, {
+    prefix: '/api/v1/catalogue',
+    repo: catalogueRepo,
+    auditLogger,
+    storageProvider,
+    malwareScanner,
+    rbacGuards,
+    db,
+    env,
+  });
   await app.register(searchDiscoveryPlugin, { prefix: '/api/v1/search' });
   await app.register(inquiryVisibilityPlugin, { prefix: '/api/v1/inquiries' });
   await app.register(moderationAnalyticsPlugin, { prefix: '/api/v1/moderation' });

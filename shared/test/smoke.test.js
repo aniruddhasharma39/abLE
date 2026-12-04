@@ -19,6 +19,10 @@ describe('@divyang/shared definitions', () => {
     expect(LIMITS.UDID_FILE_MAX_BYTES).toBe(5 * 1024 * 1024);
     expect(LIMITS.UDID_REJECT_NOTE_MIN).toBe(20);
     expect(LIMITS.UDID_SIGNED_URL_MAX_SECONDS).toBe(300);
+    expect(LIMITS.HEADLINE_MAX).toBe(120);
+    expect(LIMITS.BIO_MAX).toBe(2000);
+    expect(LIMITS.ALT_TEXT_MAX).toBe(250);
+    expect(LIMITS.LISTING_TITLE_MAX).toBe(100);
     expect(DISCLAIMERS.NON_TRANSACTIONAL).toContain('not a party to the transaction');
   });
 

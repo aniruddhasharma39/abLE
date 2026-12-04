@@ -23,16 +23,47 @@ export const LIMITS = Object.freeze({
   UDID_SIGNED_URL_MAX_SECONDS: 300,
   UDID_SLA_WORKING_DAYS: 3,
   HEADLINE_MAX: 120,
+  SPECIALIZATION_TAGS_MAX: 5,
   BIO_MAX: 2000,
+  YEARS_EXPERIENCE_MAX: 70,
   ALT_TEXT_MAX: 250,
+  PUBLIC_IMAGE_MAX_BYTES: 10 * 1024 * 1024,
+  GALLERY_IMAGES_MAX: 30,
+  PROFILE_PORTFOLIO_PUBLISH_MIN: 3,
+  SAMPLE_LINKS_MAX: 10,
   LISTING_TITLE_MAX: 100,
   LISTING_DESCRIPTION_MAX: 3000,
+  LISTING_IMAGES_MIN: 1,
+  LISTING_IMAGES_MAX: 10,
+  LISTING_TAGS_MAX: 10,
+  LEAD_TIME_DAYS_MAX: 365,
+  TRAVEL_RADIUS_KM_MAX: 5000,
+  PRICE_MIN_INR: 0.01,
+  PRICE_MAX_INR: 999_999_999,
 });
 
 export const ALLOWED_UDID_MIME_TYPES = Object.freeze([
   'application/pdf',
   'image/jpeg',
   'image/png',
+]);
+
+export const ALLOWED_PUBLIC_IMAGE_MIME_TYPES = Object.freeze([
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+]);
+
+export const ALLOWED_EMBED_HOSTS = Object.freeze([
+  'youtube.com',
+  'www.youtube.com',
+  'youtu.be',
+  'vimeo.com',
+  'player.vimeo.com',
+  'soundcloud.com',
+  'w.soundcloud.com',
+  'instagram.com',
+  'www.instagram.com',
 ]);
 
 export const VERIFIED_BADGE_TEXT = 'Verified by platform staff';
@@ -52,4 +83,6 @@ export const PATTERNS = Object.freeze({
   PASSWORD_DIGIT: /\d/,
   ISO_DATE: /^\d{4}-\d{2}-\d{2}$/,
   UDID_CARD_18: /^[A-Za-z0-9]{18}$/,
+  FSSAI_14: /^\d{14}$/,
+  SLUG: /^[a-z0-9]+(?:-[a-z0-9]+)*$/,
 });

@@ -10,6 +10,12 @@ const MIME_TO_EXT = Object.freeze({
   'image/png': '.png',
 });
 
+const PUBLIC_IMAGE_MIME_TO_EXT = Object.freeze({
+  'image/jpeg': '.jpg',
+  'image/png': '.png',
+  'image/webp': '.webp',
+});
+
 function base64UrlEncode(input) {
   return Buffer.from(input).toString('base64url');
 }
@@ -41,15 +47,23 @@ export function createLocalStorageProvider({
 
   const effectiveTtl = Math.min(Number(ttlSeconds) || 300, LIMITS.UDID_SIGNED_URL_MAX_SECONDS);
 
-  function safeUdidPath(objectKey) {
+  function safePathIn(rootDir, objectKey) {
     if (!objectKey || !/^[a-zA-Z0-9._-]+$/.test(objectKey)) {
       throw new Error('Invalid storage object key.');
     }
-    const target = path.resolve(resolvedUdidDir, objectKey);
-    if (!target.startsWith(`${resolvedUdidDir}${path.sep}`)) {
+    const target = path.resolve(rootDir, objectKey);
+    if (!target.startsWith(`${rootDir}${path.sep}`)) {
       throw new Error('Storage path traversal rejected.');
     }
     return target;
+  }
+
+  function safeUdidPath(objectKey) {
+    return safePathIn(resolvedUdidDir, objectKey);
+  }
+
+  function safeMediaPath(objectKey) {
+    return safePathIn(resolvedMediaDir, objectKey);
   }
 
   function signPayload(encodedPayload) {
@@ -72,6 +86,23 @@ export function createLocalStorageProvider({
 
     async readUdidDocument(objectKey) {
       const filePath = safeUdidPath(objectKey);
+      return fs.readFile(filePath);
+    },
+
+    async savePublicImage({ buffer, mimeType }) {
+      const ext = PUBLIC_IMAGE_MIME_TO_EXT[mimeType];
+      if (!ext) {
+        throw new Error(`Unsupported public image MIME type: ${mimeType}`);
+      }
+      await fs.mkdir(resolvedMediaDir, { recursive: true });
+      const objectKey = `img_${newId()}${ext}`;
+      const filePath = safeMediaPath(objectKey);
+      await fs.writeFile(filePath, buffer, { mode: 0o644 });
+      return { objectKey };
+    },
+
+    async readPublicImage(objectKey) {
+      const filePath = safeMediaPath(objectKey);
       return fs.readFile(filePath);
     },
 
