@@ -15,7 +15,7 @@
   "scripts": {
     "dev": "turbo run dev",
     "build": "turbo run build",
-    "test": "turbo run test",
+    "test": "npm run format:check && turbo run test",
     "test:db": "npm run test:db --workspace=@divyang/backend",
     "lint": "turbo run lint",
     "format": "prettier --write .",
