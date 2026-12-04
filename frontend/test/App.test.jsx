@@ -1,30 +1,81 @@
 import { fireEvent, render, screen } from '@testing-library/react';
+import { MemoryRouter } from 'react-router';
 import { describe, expect, it } from 'vitest';
 import { App } from '../src/App.jsx';
 
-describe('@divyang/frontend Phase 0 accessible shell', () => {
-  it('renders semantic landmarks, skip link, and externalized EN/HI copy', () => {
-    render(<App />);
+describe('@divyang/frontend Phase 1a onboarding & auth UI', () => {
+  it('renders semantic landmarks, separate Seller/Buyer CTAs, and switches EN/HI cleanly', () => {
+    render(
+      <MemoryRouter initialEntries={['/']}>
+        <App />
+      </MemoryRouter>,
+    );
 
     expect(screen.getByRole('link', { name: 'Skip to main content' })).toHaveAttribute(
       'href',
       '#main-content',
     );
-    expect(
-      screen.getByRole('heading', {
-        level: 1,
-        name: 'Divyang Talent & Enterprise Marketplace Platform',
-      }),
-    ).toBeInTheDocument();
+    expect(screen.getAllByRole('link', { name: 'Join as Seller (Divyang)' })[0]).toHaveAttribute(
+      'href',
+      '/join/seller',
+    );
+    expect(screen.getAllByRole('link', { name: 'Join as Buyer' })[0]).toHaveAttribute(
+      'href',
+      '/join/buyer',
+    );
 
     fireEvent.click(screen.getByRole('button', { name: 'हिन्दी' }));
-
     expect(document.documentElement.lang).toBe('hi');
     expect(
       screen.getByRole('heading', {
         level: 1,
-        name: 'दिव्यांग प्रतिभा एवं उद्यम बाज़ार मंच',
+        name: 'सत्यापित दिव्यांगजन प्रतिभा और कारीगरों को खरीदारों से जोड़ें',
       }),
     ).toBeInTheDocument();
+  });
+
+  it('shows focusable error summary and aria-describedby error on invalid Buyer onboarding step', () => {
+    render(
+      <MemoryRouter initialEntries={['/join/buyer']}>
+        <App />
+      </MemoryRouter>,
+    );
+
+    expect(screen.getByRole('heading', { level: 1, name: 'Join as Buyer' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+
+    const alert = screen.getByRole('alert');
+    expect(alert).toHaveFocus();
+    expect(screen.getByLabelText('Full name')).toHaveAttribute('aria-invalid', 'true');
+  });
+
+  it('renders Seller onboarding with unbundled DPDP consent step (FR-ONB-01/03/04)', () => {
+    render(
+      <MemoryRouter initialEntries={['/join/seller']}>
+        <App />
+      </MemoryRouter>,
+    );
+
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Join as Seller (Divyang)' }),
+    ).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText('Full name'), { target: { value: 'Aarti Devi' } });
+    fireEvent.change(screen.getByLabelText('Date of birth'), { target: { value: '1994-05-10' } });
+    fireEvent.change(screen.getByLabelText('City'), { target: { value: 'Jaipur' } });
+    fireEvent.change(screen.getByLabelText('State'), { target: { value: 'Rajasthan' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+
+    fireEvent.change(
+      screen.getByLabelText('Mobile number (with country code, e.g. +919876543210)'),
+      { target: { value: '+919876543210' } },
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+
+    const checkboxes = screen.getAllByRole('checkbox');
+    expect(checkboxes).toHaveLength(4);
+    for (const box of checkboxes) {
+      expect(box).not.toBeChecked();
+    }
   });
 });

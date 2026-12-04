@@ -12,7 +12,7 @@ test('Phase 0 shell and backend /health smoke check', async ({ page, request }) 
   await expect(
     page.getByRole('heading', {
       level: 1,
-      name: 'Divyang Talent & Enterprise Marketplace Platform',
+      name: 'Connect verified Divyangjan talent and artisans with buyers',
     }),
   ).toBeVisible();
 });

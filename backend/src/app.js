@@ -1,11 +1,19 @@
 import Fastify from 'fastify';
 import cors from '@fastify/cors';
 import helmet from '@fastify/helmet';
+import jwt from '@fastify/jwt';
 import swagger from '@fastify/swagger';
 import swaggerUi from '@fastify/swagger-ui';
 import '@divyang/shared';
 import { loadEnv } from './config/env.js';
+import { newId } from './common/uuid.js';
+import { createAuditLogger } from './common/audit/index.js';
+import { createRbacGuards } from './common/rbac/index.js';
+import { createRateLimiter } from './common/rate-limit/index.js';
+import { createConsoleSmsProvider } from './providers/sms/index.js';
+import { createConsoleEmailProvider } from './providers/email/index.js';
 import { identityConsentPlugin } from './modules/identity-consent/index.js';
+import { createIdentityRepository } from './modules/identity-consent/repository.js';
 import { sellerVerificationPlugin } from './modules/seller-verification/index.js';
 import { profileCataloguePlugin } from './modules/profile-catalogue/index.js';
 import { searchDiscoveryPlugin } from './modules/search-discovery/index.js';
@@ -26,6 +34,7 @@ export async function buildApp(options = {}) {
   const env = options.env ?? loadEnv();
 
   const app = Fastify({
+    genReqId: () => newId(),
     logger:
       options.logger ??
       (env.NODE_ENV === 'test'
@@ -53,12 +62,19 @@ export async function buildApp(options = {}) {
     credentials: true,
   });
 
+  await app.register(jwt, {
+    secret: env.JWT_ACCESS_SECRET,
+    sign: {
+      expiresIn: '15m',
+    },
+  });
+
   await app.register(swagger, {
     openapi: {
       openapi: '3.0.3',
       info: {
         title: 'Divyang Talent & Enterprise Marketplace Platform API',
-        version: '0.0.1',
+        version: '0.1.0',
         description:
           'Non-transactional REST/JSON API (OpenAPI 3.x generated from Fastify route schemas, NFR-MNT-01).',
       },
@@ -71,7 +87,7 @@ export async function buildApp(options = {}) {
     });
   }
 
-  // Liveness endpoint only (no DB dependency in Phase 0).
+  // Liveness endpoint only (no DB dependency).
   app.get(
     '/health',
     {
@@ -89,13 +105,43 @@ export async function buildApp(options = {}) {
     }),
   );
 
-  // Register the six empty SRS Section 3.1 module plugins.
-  await app.register(identityConsentPlugin, { prefix: '/api/v1/auth' });
+  const db = options.db || null;
+  const identityRepo = options.identityRepo || (db ? createIdentityRepository(db) : null);
+  const auditLogger = options.auditLogger || createAuditLogger();
+  const rateLimiter = options.rateLimiter || createRateLimiter();
+  const smsProvider = options.smsProvider || createConsoleSmsProvider();
+  const emailProvider = options.emailProvider || createConsoleEmailProvider();
+
+  const rbacGuards = identityRepo
+    ? createRbacGuards({
+        sessionStore: identityRepo,
+        auditLogger,
+        db: identityRepo,
+      })
+    : null;
+
+  await app.register(identityConsentPlugin, {
+    prefix: '/api/v1/auth',
+    repo: identityRepo,
+    auditLogger,
+    rateLimiter,
+    smsProvider,
+    emailProvider,
+    rbacGuards,
+    env,
+  });
+
   await app.register(sellerVerificationPlugin, { prefix: '/api/v1/verification' });
   await app.register(profileCataloguePlugin, { prefix: '/api/v1/catalogue' });
   await app.register(searchDiscoveryPlugin, { prefix: '/api/v1/search' });
   await app.register(inquiryVisibilityPlugin, { prefix: '/api/v1/inquiries' });
   await app.register(moderationAnalyticsPlugin, { prefix: '/api/v1/moderation' });
+
+  if (db && options.ownsDb) {
+    app.addHook('onClose', async () => {
+      await db.destroy();
+    });
+  }
 
   return app;
 }

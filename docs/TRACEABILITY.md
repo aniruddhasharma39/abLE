@@ -7,21 +7,21 @@
 
 | ID          | Summary                                                | Phase    | Module                          | Status      |
 | :---------- | :----------------------------------------------------- | :------- | :------------------------------ | :---------- |
-| `FR-BND-01` | No payment/deposit/fund processing                     | Phase 1a | All (Invariant)                 | not started |
-| `FR-BND-02` | No payment gateway, checkout, escrow, logistics API    | Phase 1a | All (Invariant)                 | not started |
+| `FR-BND-01` | No payment/deposit/fund processing                     | Phase 1a | All (Invariant)                 | prototype   |
+| `FR-BND-02` | No payment gateway, checkout, escrow, logistics API    | Phase 1a | All (Invariant)                 | prototype   |
 | `FR-BND-03` | Non-transactional disclaimer on every price/quote page | Phase 1c | `profile-catalogue`, `frontend` | not started |
-| `FR-BND-04` | No Order, Payment, or Invoice entity in data model     | Phase 1a | `backend/migrations`            | not started |
+| `FR-BND-04` | No Order, Payment, or Invoice entity in data model     | Phase 1a | `backend/migrations`            | prototype   |
 
 ## 2. System Architecture (`SA`)
 
 | ID      | Summary                                                        | Phase    | Module                                     | Status      |
 | :------ | :------------------------------------------------------------- | :------- | :----------------------------------------- | :---------- |
-| `SA-01` | Stateless services; server-side authz at gateway and service   | Phase 1a | `common/rbac`, `identity-consent`          | not started |
+| `SA-01` | Stateless services; server-side authz at gateway and service   | Phase 1a | `common/rbac`, `identity-consent`          | prototype   |
 | `SA-02` | UDID store physically isolated; signed URL access only         | Phase 1b | `providers/storage`, `seller-verification` | not started |
 | `SA-03` | Search index rebuildable from DB; zero contact or masked price | Phase 1d | `search-discovery`                         | not started |
 | `SA-04` | Asynchronous notifications with retries and in-app fallback    | Phase 1d | `common/notifications`                     | not started |
-| `SA-05` | Audit log written inside same DB transaction as audited action | Phase 1a | `common/audit`                             | not started |
-| `SA-06` | No component integrates payment, checkout, escrow, logistics   | Phase 1a | All (Invariant)                            | not started |
+| `SA-05` | Audit log written inside same DB transaction as audited action | Phase 1a | `common/audit`                             | prototype   |
+| `SA-06` | No component integrates payment, checkout, escrow, logistics   | Phase 1a | All (Invariant)                            | prototype   |
 
 ## 3. Functional Requirements (`FR`)
 
@@ -29,19 +29,19 @@
 
 | ID           | Summary                                                                         | Phase    | Module                                    | Status      |
 | :----------- | :------------------------------------------------------------------------------ | :------- | :---------------------------------------- | :---------- |
-| `FR-AUTH-01` | Mobile+OTP and email+password registration/login                                | Phase 1a | `identity-consent`                        | not started |
-| `FR-AUTH-02` | Verify contact channel before account activation                                | Phase 1a | `identity-consent`                        | not started |
+| `FR-AUTH-01` | Mobile+OTP and email+password registration/login                                | Phase 1a | `identity-consent`                        | prototype   |
+| `FR-AUTH-02` | Verify contact channel before account activation                                | Phase 1a | `identity-consent`                        | prototype   |
 | `FR-AUTH-03` | Single-use password reset link (`<= 30 min`)                                    | Phase 2  | `identity-consent`                        | not started |
-| `FR-AUTH-04` | Short-lived access token (`<= 15 min`), rotating refresh, `<= 60 s` revoke      | Phase 1a | `identity-consent`                        | not started |
+| `FR-AUTH-04` | Short-lived access token (`<= 15 min`), rotating refresh, `<= 60 s` revoke      | Phase 1a | `identity-consent`                        | prototype   |
 | `FR-AUTH-05` | Mandatory Admin MFA (TOTP or hardware key)                                      | Phase 2  | `identity-consent`                        | not started |
-| `FR-AUTH-06` | Login rate limiting (10/account/h, 30/IP/h, HTTP 429)                           | Phase 1a | `common/rate-limit`, `identity-consent`   | not started |
+| `FR-AUTH-06` | Login rate limiting (10/account/h, 30/IP/h, HTTP 429)                           | Phase 1a | `common/rate-limit`, `identity-consent`   | prototype   |
 | `FR-AUTH-07` | Accessible anti-bot proof (honeypot + rate limit + OTP; no visual/audio puzzle) | Phase 2  | `identity-consent`, `frontend`            | not started |
-| `FR-AUTH-08` | One mobile and one email map to at most one account                             | Phase 1a | `identity-consent`                        | not started |
-| `FR-AUTH-09` | Server-side RBAC enforcement per 4.0 matrix (HTTP 403 + audit)                  | Phase 1a | `common/rbac`                             | not started |
-| `FR-ONB-01`  | Dual-track entry URLs ("Join as Seller (Divyang)" / "Join as Buyer")            | Phase 1a | `identity-consent`, `frontend`            | not started |
-| `FR-ONB-02`  | Buyer onboarding (`<= 3` steps, Individual/Corporate, optional GSTIN)           | Phase 1a | `identity-consent`, `frontend`            | not started |
-| `FR-ONB-03`  | Seller onboarding basic identity + Draft auto-save                              | Phase 1a | `identity-consent`, `seller-verification` | not started |
-| `FR-ONB-04`  | Explicit unbundled DPDP consent with timestamp, notice version, IP              | Phase 1a | `identity-consent`                        | not started |
+| `FR-AUTH-08` | One mobile and one email map to at most one account                             | Phase 1a | `identity-consent`                        | prototype   |
+| `FR-AUTH-09` | Server-side RBAC enforcement per 4.0 matrix (HTTP 403 + audit)                  | Phase 1a | `common/rbac`                             | prototype   |
+| `FR-ONB-01`  | Dual-track entry URLs ("Join as Seller (Divyang)" / "Join as Buyer")            | Phase 1a | `identity-consent`, `frontend`            | prototype   |
+| `FR-ONB-02`  | Buyer onboarding (`<= 3` steps, Individual/Corporate, optional GSTIN)           | Phase 1a | `identity-consent`, `frontend`            | prototype   |
+| `FR-ONB-03`  | Seller onboarding basic identity + Draft auto-save                              | Phase 1a | `identity-consent`, `seller-verification` | prototype   |
+| `FR-ONB-04`  | Explicit unbundled DPDP consent with timestamp, notice version, IP              | Phase 1a | `identity-consent`                        | prototype   |
 | `FR-ONB-05`  | Guardian/Caregiver/NGO assisted mode & delegated OTP auth                       | Phase 2  | `identity-consent`, `profile-catalogue`   | not started |
 | `FR-ONB-06`  | Keyboard, screen reader & dictation accessible onboarding (`ACC-T1`)            | Phase 1e | `frontend`, `tests/a11y`                  | not started |
 
@@ -153,7 +153,7 @@
 | `FR-ADM-02` | Admin analytics dashboard (Sellers, turnaround, listings, inquiries, moderation SLAs)                         | Phase 3  | `moderation-analytics`, `frontend`            | not started |
 | `FR-ADM-03` | Keyboard-reachable data table alternative & non-PII CSV export for every chart                                | Phase 3  | `moderation-analytics`, `frontend`            | not started |
 | `FR-ADM-04` | Combinable Admin sub-roles (`Reviewer`, `Moderator`, `SuperAdmin`)                                            | Phase 3  | `common/rbac`, `moderation-analytics`         | not started |
-| `FR-AUD-01` | Append-only audit log for auth, roles, verification, doc views, moderation, reveals, consent, exports, config | Phase 1a | `common/audit`                                | not started |
+| `FR-AUD-01` | Append-only audit log for auth, roles, verification, doc views, moderation, reveals, consent, exports, config | Phase 1a | `common/audit`                                | prototype   |
 | `FR-AUD-02` | Immutable write-once audit storage (hash chain + trigger/WORM + >= 7y retention)                              | Phase 2  | `common/audit`                                | not started |
 | `FR-AUD-03` | SuperAdmin audit log search (`<= 3 s` p95 over 10M entries)                                                   | Phase 2  | `common/audit`, `moderation-analytics`        | not started |
 
@@ -239,7 +239,7 @@
 | `NFR-SCL-03`  | Stateless horizontal scaling at CPU > 60%                                                        | Phase 5  | `backend`                                      | not started |
 | `NFR-SCL-04`  | Capacity plan for 5 TB media and 50 GB relational DB                                             | Phase 5  | `docs/DEPLOYMENT-PLAN.md`                      | not started |
 | `NFR-SCL-05`  | CDN >= 90% image cache hit ratio & >= 60% byte reduction                                         | Phase 4  | `providers/storage`                            | not started |
-| `NFR-AUD-01`  | Audit entry persisted <= 1 s inside action transaction                                           | Phase 1a | `common/audit`                                 | not started |
+| `NFR-AUD-01`  | Audit entry persisted <= 1 s inside action transaction                                           | Phase 1a | `common/audit`                                 | prototype   |
 | `NFR-MNT-01`  | Unit coverage >= 80%, 0 critical static findings, OpenAPI 3.x contract                           | Phase 1e | All (`@fastify/swagger`, CI)                   | not started |
 
 ---
@@ -248,13 +248,13 @@
 
 | ID       | Summary                                                                       | Phase    | Module                                                   | Status      |
 | :------- | :---------------------------------------------------------------------------- | :------- | :------------------------------------------------------- | :---------- |
-| `DM-USR` | Users table (UUIDv7, role, auth, buyer type, status, language, consent)       | Phase 1a | `identity-consent`, `migrations`                         | not started |
+| `DM-USR` | Users table (UUIDv7, role, auth, buyer type, status, language, consent)       | Phase 1a | `identity-consent`, `migrations`                         | prototype   |
 | `DM-SLP` | SellerProfiles table (verification state, profile, privacy, guardian fields)  | Phase 1b | `seller-verification`, `profile-catalogue`, `migrations` | not started |
 | `DM-UDV` | UDIDVerifications table (attempts, encrypted/hashed ID, object key, decision) | Phase 1b | `seller-verification`, `migrations`                      | not started |
 | `DM-LST` | Listings table (Product/Service, price modes, FSSAI, FTS vector)              | Phase 1c | `profile-catalogue`, `search-discovery`, `migrations`    | not started |
 | `DM-INQ` | Inquiries table (need type, encrypted snapshot, state, expiry, reveal TTL)    | Phase 1d | `inquiry-visibility`, `migrations`                       | not started |
 | `DM-RPT` | Reports table (target, reason, priority, status, SLA timestamps)              | Phase 3  | `moderation-analytics`, `migrations`                     | not started |
-| `DM-AUD` | AuditLogs table (monotonic ID, actor, on_behalf_of, hashes, IP, request ID)   | Phase 1a | `common/audit`, `migrations`                             | not started |
+| `DM-AUD` | AuditLogs table (monotonic ID, actor, on_behalf_of, hashes, IP, request ID)   | Phase 1a | `common/audit`, `migrations`                             | prototype   |
 
 ---
 
@@ -295,7 +295,7 @@
 | :------------------------------------------------------ | :------------------------------------------------------------------------------ | :------- | :----------------------------------------------------- | :---------------- |
 | Supporting Entity: `Categories`                         | Seeded Product/Service taxonomy (`PRODUCT`/`SERVICE`, `name_en`, `name_hi`)     | Phase 1c | `profile-catalogue`, `migrations`                      | not started       |
 | Supporting Entity: `MediaAssets`                        | Uploaded image metadata, alt text, private/public object keys                   | Phase 1c | `profile-catalogue`, `providers/storage`, `migrations` | not started       |
-| Supporting Entity: `ConsentRecords`                     | DPDP itemized consent grants and withdrawals                                    | Phase 1a | `identity-consent`, `migrations`                       | not started       |
+| Supporting Entity: `ConsentRecords`                     | DPDP itemized consent grants and withdrawals                                    | Phase 1a | `identity-consent`, `migrations`                       | prototype         |
 | Supporting Entity: `Notifications`                      | In-app notification inbox & email/SMS delivery state                            | Phase 1d | `common/notifications`, `migrations`                   | not started       |
 | Supporting Entity: `SellerBlocks`                       | Seller-to-Buyer block pairs                                                     | Phase 3  | `inquiry-visibility`, `migrations`                     | not started       |
 | Supporting Entity: `DataRequests`                       | DPDP Access / Correction / Erasure SLA tracker                                  | Phase 2  | `identity-consent`, `migrations`                       | not started       |
