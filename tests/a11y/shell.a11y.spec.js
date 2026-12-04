@@ -1,29 +1,33 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 
-test('Phase 0 shell has zero critical or serious axe-core violations in EN and HI', async ({
+const ROUTES = ['/', '/join/seller', '/join/buyer', '/login'];
+
+test('Phase 1a routes have zero critical or serious axe-core violations in EN and HI', async ({
   page,
 }) => {
-  await page.goto('/');
+  for (const route of ROUTES) {
+    await page.goto(route);
 
-  const enResults = await new AxeBuilder({ page })
-    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
-    .analyze();
+    const enResults = await new AxeBuilder({ page })
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+      .analyze();
 
-  const enBlocking = enResults.violations.filter(
-    (v) => v.impact === 'critical' || v.impact === 'serious',
-  );
-  expect(enBlocking).toEqual([]);
+    const enBlocking = enResults.violations.filter(
+      (v) => v.impact === 'critical' || v.impact === 'serious',
+    );
+    expect(enBlocking, `EN violations on ${route}`).toEqual([]);
 
-  await page.getByRole('button', { name: 'हिन्दी' }).click();
-  await expect(page.locator('html')).toHaveAttribute('lang', 'hi');
+    await page.getByRole('button', { name: 'हिन्दी' }).click();
+    await expect(page.locator('html')).toHaveAttribute('lang', 'hi');
 
-  const hiResults = await new AxeBuilder({ page })
-    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
-    .analyze();
+    const hiResults = await new AxeBuilder({ page })
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+      .analyze();
 
-  const hiBlocking = hiResults.violations.filter(
-    (v) => v.impact === 'critical' || v.impact === 'serious',
-  );
-  expect(hiBlocking).toEqual([]);
+    const hiBlocking = hiResults.violations.filter(
+      (v) => v.impact === 'critical' || v.impact === 'serious',
+    );
+    expect(hiBlocking, `HI violations on ${route}`).toEqual([]);
+  }
 });

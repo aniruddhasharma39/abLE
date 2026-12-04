@@ -89,7 +89,7 @@ export function LoginPage({ onSessionEstablished }) {
 
       <div
         className="flex flex-wrap gap-3"
-        role="tablist"
+        role="group"
         aria-label={intl.formatMessage({ id: 'auth.loginPageHeading' })}
       >
         <Button
