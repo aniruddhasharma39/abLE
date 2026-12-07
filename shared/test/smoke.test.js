@@ -86,23 +86,17 @@ describe('@divyang/shared definitions', () => {
   });
 
   it('enforces SRS Section 3.3 Inquiry and Contact-Reveal state machine transitions', () => {
-    expect(
-      isAllowedInquiryTransition(INQUIRY_STATES.SUBMITTED, INQUIRY_STATES.ACCEPTED),
-    ).toBe(true);
-    expect(
-      isAllowedInquiryTransition(INQUIRY_STATES.SUBMITTED, INQUIRY_STATES.EXPIRED),
-    ).toBe(true);
-    expect(
-      isAllowedInquiryTransition(INQUIRY_STATES.ACCEPTED, INQUIRY_STATES.REPORTED),
-    ).toBe(true);
-    expect(
-      isAllowedInquiryTransition(INQUIRY_STATES.ACCEPTED, INQUIRY_STATES.DECLINED),
-    ).toBe(false);
-    expect(
-      isAllowedInquiryTransition(INQUIRY_STATES.EXPIRED, INQUIRY_STATES.ACCEPTED),
-    ).toBe(false);
-    expect(
-      isAllowedInquiryTransition(INQUIRY_STATES.DECLINED, INQUIRY_STATES.ACCEPTED),
-    ).toBe(false);
+    expect(isAllowedInquiryTransition(INQUIRY_STATES.SUBMITTED, INQUIRY_STATES.ACCEPTED)).toBe(
+      true,
+    );
+    expect(isAllowedInquiryTransition(INQUIRY_STATES.SUBMITTED, INQUIRY_STATES.EXPIRED)).toBe(true);
+    expect(isAllowedInquiryTransition(INQUIRY_STATES.ACCEPTED, INQUIRY_STATES.REPORTED)).toBe(true);
+    expect(isAllowedInquiryTransition(INQUIRY_STATES.ACCEPTED, INQUIRY_STATES.DECLINED)).toBe(
+      false,
+    );
+    expect(isAllowedInquiryTransition(INQUIRY_STATES.EXPIRED, INQUIRY_STATES.ACCEPTED)).toBe(false);
+    expect(isAllowedInquiryTransition(INQUIRY_STATES.DECLINED, INQUIRY_STATES.ACCEPTED)).toBe(
+      false,
+    );
   });
 });
