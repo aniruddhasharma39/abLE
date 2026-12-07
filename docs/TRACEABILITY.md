@@ -43,7 +43,7 @@
 | `FR-ONB-03`  | Seller onboarding basic identity + Draft auto-save                              | Phase 1a | `identity-consent`, `seller-verification` | prototype   |
 | `FR-ONB-04`  | Explicit unbundled DPDP consent with timestamp, notice version, IP              | Phase 1a | `identity-consent`                        | prototype   |
 | `FR-ONB-05`  | Guardian/Caregiver/NGO assisted mode & delegated OTP auth                       | Phase 2  | `identity-consent`, `profile-catalogue`   | not started |
-| `FR-ONB-06`  | Keyboard, screen reader & dictation accessible onboarding (`ACC-T1`)            | Phase 1e | `frontend`, `tests/a11y`                  | not started |
+| `FR-ONB-06`  | Keyboard, screen reader & dictation accessible onboarding (`ACC-T1`)            | Phase 1e | `frontend`, `tests/a11y`                  | prototype   |
 
 ### 3.2 UDID Verification & Admin Approval (`FR-UDID`)
 
@@ -194,11 +194,11 @@
 
 | ID            | Summary                                                                                          | Phase    | Module                                         | Status      |
 | :------------ | :----------------------------------------------------------------------------------------------- | :------- | :--------------------------------------------- | :---------- |
-| `NFR-ACC-01`  | WCAG 2.1 AA conformance (target 2.2 AA), 0 critical/serious axe violations in CI                 | Phase 1e | `frontend`, `tests/a11y`                       | not started |
+| `NFR-ACC-01`  | WCAG 2.1 AA conformance (target 2.2 AA), 0 critical/serious axe violations in CI                 | Phase 1e | `frontend`, `tests/a11y`                       | prototype   |
 | `NFR-ACC-02`  | P0 flows verified on NVDA+Firefox, JAWS+Chrome, VoiceOver+Safari, TalkBack+Chrome (`ACC-T2`)     | Phase 5  | `tests/a11y`                                   | not started |
-| `NFR-ACC-03`  | Full keyboard operability, `>= 2 px` `3:1` focus indicator, skip link, zero traps                | Phase 1e | `frontend`, `tests/a11y`                       | not started |
+| `NFR-ACC-03`  | Full keyboard operability, `>= 2 px` `3:1` focus indicator, skip link, zero traps                | Phase 1e | `frontend`, `tests/a11y`                       | prototype   |
 | `NFR-ACC-04`  | Semantic landmarks, heading hierarchy, WAI-ARIA 1.2                                              | Phase 1c | `frontend`                                     | prototype   |
-| `NFR-ACC-05`  | OS voice dictation compatibility; visible labels match accessible names                          | Phase 1e | `frontend`                                     | not started |
+| `NFR-ACC-05`  | OS voice dictation compatibility; visible labels match accessible names                          | Phase 1e | `frontend`                                     | prototype   |
 | `NFR-ACC-06`  | Externalized ICU strings, UTF-8, 40% text expansion, RTL readiness, self-hosted Devanagari fonts | Phase 1c | `frontend/src/i18n`                            | prototype   |
 | `NFR-ACC-07`  | Zero-code locale extensibility for 10 additional Indian languages                                | Phase 4  | `frontend/src/i18n`                            | not started |
 | `NFR-ACC-08`  | User pause/extend/disable for time limits and moving content                                     | Phase 4  | `frontend`                                     | not started |
@@ -240,7 +240,7 @@
 | `NFR-SCL-04`  | Capacity plan for 5 TB media and 50 GB relational DB                                             | Phase 5  | `docs/DEPLOYMENT-PLAN.md`                      | not started |
 | `NFR-SCL-05`  | CDN >= 90% image cache hit ratio & >= 60% byte reduction                                         | Phase 4  | `providers/storage`                            | not started |
 | `NFR-AUD-01`  | Audit entry persisted <= 1 s inside action transaction                                           | Phase 1a | `common/audit`                                 | prototype   |
-| `NFR-MNT-01`  | Unit coverage >= 80%, 0 critical static findings, OpenAPI 3.x contract                           | Phase 1e | All (`@fastify/swagger`, CI)                   | not started |
+| `NFR-MNT-01`  | Unit coverage >= 80%, 0 critical static findings, OpenAPI 3.x contract                           | Phase 1e | All (`@fastify/swagger`, CI)                   | prototype   |
 
 ---
 
@@ -283,7 +283,7 @@
 | `RK-19` | Portfolio screening, report & IT Rules takedown workflow                          | Phase 3  | `moderation-analytics`, `profile-catalogue`   | not started |
 | `RK-20` | Allow-listed sandboxed embeds & weekly broken-link checker                        | Phase 4  | `profile-catalogue`, `common/scheduler`       | not started |
 | `RK-21` | Cold start funnel tracking via Admin analytics & seeded categories                | Phase 3  | `moderation-analytics`                        | not started |
-| `RK-22` | CI axe-core gate & release block on WCAG A/AA failures                            | Phase 1e | `tests/a11y`, `.github/workflows`             | not started |
+| `RK-22` | CI axe-core gate & release block on WCAG A/AA failures                            | Phase 1e | `tests/a11y`, `.github/workflows`             | prototype   |
 | `RK-23` | Hindi native-speaker review & pseudo-localization checks                          | Phase 4  | `frontend/src/i18n`                           | not started |
 | `RK-24` | DPDP consent ledger, erasure SLA & minor guardian-managed enforcement             | Phase 2  | `identity-consent`, `common/scheduler`        | not started |
 

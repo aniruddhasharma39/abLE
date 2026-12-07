@@ -31,16 +31,30 @@ npm run build
 npm test
 ```
 
-### Database Setup & Local Dev Server (When Running Against Local PostgreSQL 18)
+### Database Setup & Local Dev Server (PostgreSQL 18 Showcase)
 
 Ensure your local PostgreSQL 18 service is running and `DATABASE_URL` in `.env` points to it, then run:
 
 ```bash
 npm run db:setup    # creates the target database and enables pg_trgm
 npm run db:migrate  # applies Knex migrations
-npm run db:seed     # loads seed data
-npm run dev         # starts backend and frontend via Turborepo
+npm run db:seed     # loads Product/Service categories + non-production Phase 1 demo accounts/listings
+npm run dev         # starts backend (:3000) and frontend (:5173) via Turborepo
 ```
+
+- **Frontend PWA:** `http://localhost:5173`
+- **API Liveness & OpenAPI 3.x Docs:** `http://127.0.0.1:3000/health` and `http://127.0.0.1:3000/documentation`
+
+### Demo Showcase Accounts (`npm run db:seed`, Local Non-Production Only)
+
+- **Admin Reviewer:** `reviewer@demo.able.local` / `DemoAdminPass123!`
+- **SuperAdmin (`AM-04`):** `superadmin@demo.able.local` / `DemoAdminPass123!`
+- **Approved Product Seller (`GATED` contact, Food Products + `MASKED` & `PUBLIC_FIXED` listings):** `artisan@demo.able.local` / `DemoSellerPass123!`
+- **Approved Service Seller (`PUBLIC_TO_LOGGED_IN` contact, Singing listing):** `performer@demo.able.local` / `DemoSellerPass123!`
+- **Pending UDID Seller (for Admin Queue showcase):** `pending@demo.able.local` / `DemoSellerPass123!`
+- **Verified Corporate Buyer:** `buyer@demo.able.local` / `DemoBuyerPass123!`
+
+> Note: Dev OTP codes print to backend server logs via the console email/SMS dev adapters. UDID documents are isolated in `UDID_STORAGE_DIR` outside `MEDIA_STORAGE_DIR`.
 
 ## Workspace Structure
 
@@ -53,10 +67,11 @@ npm run dev         # starts backend and frontend via Turborepo
 
 - `npm run dev` — run backend and frontend in dev mode via Turborepo
 - `npm run build` — build all workspaces
-- `npm test` — run Vitest test suites across workspaces
+- `npm test` — run `prettier --check .` + Vitest unit/contract suites across workspaces
+- `npm run test:db` — run live PostgreSQL 18 integration suites (`able_test`)
 - `npm run lint` — run ESLint across all workspaces
-- `npm run format:check` — verify Prettier formatting
-- `npm run test:e2e` — run Playwright E2E tests (`@divyang/tests`)
-- `npm run test:a11y` — run Playwright + `axe-core` accessibility checks (`@divyang/tests`)
+- `npm run format` / `npm run format:check` — format with Prettier or verify formatting
+- `npm run test:e2e` — run Playwright E2E & OpenAPI smoke tests (`@divyang/tests`)
+- `npm run test:a11y` — run Playwright + `axe-core` WCAG 2.2 AA, keyboard, and 320 px reflow checks (`@divyang/tests`)
 
 ABLE.

@@ -1,4 +1,12 @@
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import Ajv from 'ajv';
+
+const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
+
+function resolveFromRepoRoot(targetPath) {
+  return path.isAbsolute(targetPath) ? targetPath : path.resolve(REPO_ROOT, targetPath);
+}
 
 const envSchema = {
   type: 'object',
@@ -93,8 +101,8 @@ export function loadEnv(source = process.env) {
     CORS_ORIGIN: candidate.CORS_ORIGIN,
     JWT_ACCESS_SECRET: candidate.JWT_ACCESS_SECRET,
     JWT_REFRESH_SECRET: candidate.JWT_REFRESH_SECRET,
-    UDID_STORAGE_DIR: candidate.UDID_STORAGE_DIR,
-    MEDIA_STORAGE_DIR: candidate.MEDIA_STORAGE_DIR,
+    UDID_STORAGE_DIR: resolveFromRepoRoot(candidate.UDID_STORAGE_DIR),
+    MEDIA_STORAGE_DIR: resolveFromRepoRoot(candidate.MEDIA_STORAGE_DIR),
     UDID_SIGNED_URL_SECRET: candidate.UDID_SIGNED_URL_SECRET,
     UDID_SIGNED_URL_TTL_SECONDS: candidate.UDID_SIGNED_URL_TTL_SECONDS,
     UDID_FIELD_ENCRYPTION_KEY: candidate.UDID_FIELD_ENCRYPTION_KEY,
