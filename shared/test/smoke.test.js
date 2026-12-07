@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import {
   CAPABILITIES,
   DISCLAIMERS,
+  INQUIRY_STATES,
+  isAllowedInquiryTransition,
   isAllowedVerificationTransition,
   LIMITS,
   RBAC_ACTORS,
@@ -23,6 +25,11 @@ describe('@divyang/shared definitions', () => {
     expect(LIMITS.BIO_MAX).toBe(2000);
     expect(LIMITS.ALT_TEXT_MAX).toBe(250);
     expect(LIMITS.LISTING_TITLE_MAX).toBe(100);
+    expect(LIMITS.SEARCH_PAGE_SIZE).toBe(20);
+    expect(LIMITS.INQUIRY_MESSAGE_MIN).toBe(30);
+    expect(LIMITS.INQUIRY_MESSAGE_MAX).toBe(1000);
+    expect(LIMITS.INQUIRY_EXPIRY_DAYS).toBe(7);
+    expect(LIMITS.REVEAL_RETENTION_DAYS).toBe(90);
     expect(DISCLAIMERS.NON_TRANSACTIONAL).toContain('not a party to the transaction');
   });
 
@@ -60,6 +67,42 @@ describe('@divyang/shared definitions', () => {
         VERIFICATION_STATES.APPROVED,
         VERIFICATION_STATES.PENDING_VERIFICATION,
       ),
+    ).toBe(false);
+  });
+
+  it('enforces SRS Section 3.3 Inquiry and Contact-Reveal state machine transitions', () => {
+    expect(isAllowedInquiryTransition(INQUIRY_STATES.SUBMITTED, INQUIRY_STATES.ACCEPTED)).toBe(
+      true,
+    );
+    expect(isAllowedInquiryTransition(INQUIRY_STATES.SUBMITTED, INQUIRY_STATES.EXPIRED)).toBe(true);
+    expect(isAllowedInquiryTransition(INQUIRY_STATES.ACCEPTED, INQUIRY_STATES.REPORTED)).toBe(true);
+    expect(isAllowedInquiryTransition(INQUIRY_STATES.ACCEPTED, INQUIRY_STATES.DECLINED)).toBe(
+      false,
+    );
+    expect(isAllowedInquiryTransition(INQUIRY_STATES.EXPIRED, INQUIRY_STATES.ACCEPTED)).toBe(false);
+    expect(isAllowedInquiryTransition(INQUIRY_STATES.DECLINED, INQUIRY_STATES.ACCEPTED)).toBe(
+      false,
+    );
+  });
+
+  it('enforces SRS Section 3.3 Inquiry and Contact-Reveal state machine transitions', () => {
+    expect(
+      isAllowedInquiryTransition(INQUIRY_STATES.SUBMITTED, INQUIRY_STATES.ACCEPTED),
+    ).toBe(true);
+    expect(
+      isAllowedInquiryTransition(INQUIRY_STATES.SUBMITTED, INQUIRY_STATES.EXPIRED),
+    ).toBe(true);
+    expect(
+      isAllowedInquiryTransition(INQUIRY_STATES.ACCEPTED, INQUIRY_STATES.REPORTED),
+    ).toBe(true);
+    expect(
+      isAllowedInquiryTransition(INQUIRY_STATES.ACCEPTED, INQUIRY_STATES.DECLINED),
+    ).toBe(false);
+    expect(
+      isAllowedInquiryTransition(INQUIRY_STATES.EXPIRED, INQUIRY_STATES.ACCEPTED),
+    ).toBe(false);
+    expect(
+      isAllowedInquiryTransition(INQUIRY_STATES.DECLINED, INQUIRY_STATES.ACCEPTED),
     ).toBe(false);
   });
 });

@@ -23,7 +23,9 @@ import { createVerificationRepository } from './modules/seller-verification/repo
 import { profileCataloguePlugin } from './modules/profile-catalogue/index.js';
 import { createProfileCatalogueRepository } from './modules/profile-catalogue/repository.js';
 import { searchDiscoveryPlugin } from './modules/search-discovery/index.js';
+import { createSearchRepository } from './modules/search-discovery/repository.js';
 import { inquiryVisibilityPlugin } from './modules/inquiry-visibility/index.js';
+import { createInquiryRepository } from './modules/inquiry-visibility/repository.js';
 import { moderationAnalyticsPlugin } from './modules/moderation-analytics/index.js';
 
 const healthResponseSchema = {
@@ -116,6 +118,8 @@ export async function buildApp(options = {}) {
   const verificationRepo =
     options.verificationRepo || (db ? createVerificationRepository(db) : null);
   const catalogueRepo = options.catalogueRepo || (db ? createProfileCatalogueRepository(db) : null);
+  const searchRepo = options.searchRepo || (db ? createSearchRepository(db) : null);
+  const inquiryRepo = options.inquiryRepo || (db ? createInquiryRepository(db) : null);
   const auditLogger = options.auditLogger || createAuditLogger();
   const rateLimiter = options.rateLimiter || createRateLimiter();
   const smsProvider = options.smsProvider || createConsoleSmsProvider();
@@ -175,8 +179,20 @@ export async function buildApp(options = {}) {
     db,
     env,
   });
-  await app.register(searchDiscoveryPlugin, { prefix: '/api/v1/search' });
-  await app.register(inquiryVisibilityPlugin, { prefix: '/api/v1/inquiries' });
+  await app.register(searchDiscoveryPlugin, {
+    prefix: '/api/v1/search',
+    repo: searchRepo,
+    rbacGuards,
+  });
+  await app.register(inquiryVisibilityPlugin, {
+    prefix: '/api/v1/inquiries',
+    repo: inquiryRepo,
+    auditLogger,
+    notificationService,
+    rbacGuards,
+    env,
+    nowFn: options.nowFn,
+  });
   await app.register(moderationAnalyticsPlugin, { prefix: '/api/v1/moderation' });
 
   if (db && options.ownsDb) {

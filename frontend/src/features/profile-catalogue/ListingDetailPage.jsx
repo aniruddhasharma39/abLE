@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { FormattedMessage } from 'react-intl';
 import { Link, useParams } from 'react-router';
 import { LISTING_TYPES } from '@divyang/shared';
+import { SellerContactPanel } from '../inquiry-visibility/SellerContactPanel.jsx';
 import { catalogueApi, resolveMediaSrc } from './api.js';
 
 export function ListingDetailPage({ session, locale = 'en' }) {
@@ -114,6 +115,13 @@ export function ListingDetailPage({ session, locale = 'en' }) {
           </ul>
         </div>
       ) : null}
+
+      <SellerContactPanel
+        session={session}
+        sellerId={listing.sellerId}
+        listingId={listing.listingId}
+        targetType={listing.type}
+      />
     </article>
   );
 }

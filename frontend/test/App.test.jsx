@@ -15,6 +15,8 @@ import {
   SellerListingsPage,
   catalogueApi,
 } from '../src/features/profile-catalogue/index.js';
+import { SearchPage, searchApi } from '../src/features/search-discovery/index.js';
+import { SellerInquiriesPage, inquiryApi } from '../src/features/inquiry-visibility/index.js';
 
 describe('@divyang/frontend Phase 1a & 1b UI', () => {
   it('renders semantic landmarks, separate Seller/Buyer CTAs, and switches EN/HI cleanly', () => {
@@ -283,5 +285,134 @@ describe('@divyang/frontend Phase 1a & 1b UI', () => {
       ),
     ).toBeInTheDocument();
     detailSpy.mockRestore();
+  });
+
+  it('renders SearchPage Guest cards without contact, moves focus to results heading on page change, and shows Corporate inquiry badge', async () => {
+    const catSpy = vi.spyOn(catalogueApi, 'listCategories').mockResolvedValue({ categories: [] });
+    const searchSpy = vi.spyOn(searchApi, 'searchListings').mockResolvedValue({
+      items: [
+        {
+          listingId: '33333333-3333-4333-8333-333333333320',
+          sellerId: '44444444-4444-4444-8444-444444444420',
+          sellerName: 'Riya Artisans',
+          sellerHeadline: 'Handcrafted rose hampers',
+          type: 'PRODUCT',
+          categoryId: '11111111-1111-4111-8111-111111111102',
+          categorySlug: 'gift-hampers',
+          categoryNameEn: 'Gift Hampers',
+          categoryNameHi: 'गिफ्ट हैम्पर्स',
+          title: 'Festival Rose Gift Box',
+          tags: ['gulab'],
+          city: 'Pune',
+          state: 'Maharashtra',
+          availabilityStatus: 'AVAILABLE',
+          corporateBulkAvailable: true,
+          verifiedBadgeText: 'Verified by platform staff',
+          firstImage: null,
+          priceMode: 'MASKED',
+          priceDisplay: 'Price on Request',
+          fssaiDisplayLabel: null,
+          disclaimer:
+            'Payments and delivery are agreed directly between buyer and seller. The platform is not a party to the transaction.',
+          updatedAt: '2026-01-01T00:00:00.000Z',
+        },
+      ],
+      totalCount: 25,
+      page: 1,
+      pageSize: 20,
+      totalPages: 2,
+      isGuest: true,
+      guestPrompt: 'Log in to view profile',
+    });
+
+    render(
+      <MemoryRouter initialEntries={['/search']}>
+        <IntlProvider locale="en" messages={enMessages}>
+          <SearchPage locale="en" />
+        </IntlProvider>
+      </MemoryRouter>,
+    );
+
+    expect(await screen.findByText('25 listings found')).toBeInTheDocument();
+    expect(screen.getAllByRole('link', { name: 'Log in to view profile' }).length).toBeGreaterThan(
+      0,
+    );
+    expect(screen.getByText('Price on Request')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Next page' }));
+    await screen.findByText('Festival Rose Gift Box');
+    expect(screen.getByRole('heading', { level: 2, name: '25 listings found' })).toHaveFocus();
+
+    const privSpy = vi.spyOn(inquiryApi, 'getPrivacySettings').mockResolvedValue({
+      privacy: {
+        contactVisibility: 'GATED',
+        contactPhone: '+919800000000',
+        contactEmail: 'sel@example.com',
+        contactWhatsapp: null,
+        selectedContactChannels: ['PHONE'],
+        retentionPolicyNotice: null,
+      },
+    });
+    const sellerInqSpy = vi.spyOn(inquiryApi, 'listSellerInquiries').mockResolvedValue({
+      inquiries: [
+        {
+          inquiryId: '66666666-6666-4666-8666-666666666601',
+          sellerId: '44444444-4444-4444-8444-444444444420',
+          sellerName: 'Riya Artisans',
+          buyerId: '55555555-5555-4555-8555-555555555520',
+          buyerDisplayName: 'Verified Buyer',
+          listingId: null,
+          listingTitle: null,
+          targetType: 'PRODUCT',
+          needType: 'CORPORATE',
+          needTypeLabel: 'Corporate inquiry',
+          quantity: 100,
+          eventDate: null,
+          locationCity: 'Pune',
+          locationState: 'Maharashtra',
+          budgetInr: 25000,
+          message: 'Looking for 100 festive gift boxes for corporate event gifting.',
+          preferredContactChannel: 'EMAIL',
+          orgName: 'Acme Corp',
+          designation: 'Procurement Lead',
+          gstin: null,
+          state: 'SUBMITTED',
+          declineReason: null,
+          declineNote: null,
+          pendingDeclineUntil: null,
+          moqWarning: false,
+          canResubmit: false,
+          submittedAt: '2026-01-01T00:00:00.000Z',
+          respondedAt: null,
+          expiresAt: '2026-01-08T00:00:00.000Z',
+          contactRevealedAt: null,
+          revealAccessUntil: null,
+          disclaimer:
+            'Payments and delivery are agreed directly between buyer and seller. The platform is not a party to the transaction.',
+        },
+      ],
+    });
+
+    render(
+      <IntlProvider locale="en" messages={enMessages}>
+        <SellerInquiriesPage
+          session={{
+            accessToken: 'sel-tok',
+            user: {
+              userId: '44444444-4444-4444-8444-444444444420',
+              role: USER_ROLES.SELLER,
+            },
+          }}
+        />
+      </IntlProvider>,
+    );
+
+    expect(await screen.findByText('Corporate inquiry')).toBeInTheDocument();
+    expect(screen.queryByText('Revealed Buyer Contact')).not.toBeInTheDocument();
+
+    catSpy.mockRestore();
+    searchSpy.mockRestore();
+    privSpy.mockRestore();
+    sellerInqSpy.mockRestore();
   });
 });

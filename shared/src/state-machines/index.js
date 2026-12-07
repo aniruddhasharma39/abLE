@@ -1,4 +1,4 @@
-import { VERIFICATION_STATES } from '../enums/index.js';
+import { INQUIRY_STATES, VERIFICATION_STATES } from '../enums/index.js';
 
 /**
  * SRS Section 3.2 Seller Verification State Machine transition table.
@@ -24,5 +24,27 @@ export const VERIFICATION_TRANSITIONS = Object.freeze({
 
 export function isAllowedVerificationTransition(fromState, toState) {
   const allowed = VERIFICATION_TRANSITIONS[fromState];
+  return Array.isArray(allowed) && allowed.includes(toState);
+}
+
+/**
+ * SRS Section 3.3 Inquiry and Contact-Reveal State Machine transition table.
+ * Declined, Expired, and Reported are final; re-submission creates a new inquiry at Submitted.
+ */
+export const INQUIRY_TRANSITIONS = Object.freeze({
+  [INQUIRY_STATES.SUBMITTED]: Object.freeze([
+    INQUIRY_STATES.ACCEPTED,
+    INQUIRY_STATES.DECLINED,
+    INQUIRY_STATES.EXPIRED,
+    INQUIRY_STATES.REPORTED,
+  ]),
+  [INQUIRY_STATES.ACCEPTED]: Object.freeze([INQUIRY_STATES.REPORTED]),
+  [INQUIRY_STATES.DECLINED]: Object.freeze([]),
+  [INQUIRY_STATES.EXPIRED]: Object.freeze([]),
+  [INQUIRY_STATES.REPORTED]: Object.freeze([]),
+});
+
+export function isAllowedInquiryTransition(fromState, toState) {
+  const allowed = INQUIRY_TRANSITIONS[fromState];
   return Array.isArray(allowed) && allowed.includes(toState);
 }

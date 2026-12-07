@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { FormattedMessage } from 'react-intl';
 import { Link, useParams } from 'react-router';
+import { SellerContactPanel } from '../inquiry-visibility/SellerContactPanel.jsx';
 import { catalogueApi, resolveMediaSrc } from './api.js';
 
 export function PublicProfilePage({ session, locale = 'en' }) {
@@ -159,6 +160,8 @@ export function PublicProfilePage({ session, locale = 'en' }) {
           ))}
         </ul>
       </div>
+
+      <SellerContactPanel session={session} sellerId={profile.sellerId} />
 
       <p className="rounded border border-slate-200 bg-slate-50 p-3 text-sm text-slate-700">
         {profile.disclaimer}

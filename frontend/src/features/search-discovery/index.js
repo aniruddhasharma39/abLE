@@ -1,2 +1,2 @@
-// Phase 0 empty feature skeleton (search-discovery).
-export {};
+export { searchApi } from './api.js';
+export { SearchPage } from './SearchPage.jsx';

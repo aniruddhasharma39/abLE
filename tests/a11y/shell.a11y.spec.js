@@ -3,6 +3,7 @@ import { expect, test } from '@playwright/test';
 
 const ROUTES = [
   '/',
+  '/search',
   '/join/seller',
   '/join/buyer',
   '/login',
@@ -10,6 +11,9 @@ const ROUTES = [
   '/admin/verification',
   '/seller/profile',
   '/seller/listings',
+  '/seller/inquiries',
+  '/buyer/inquiries',
+  '/notifications',
 ];
 
 test('Phase 1a/1b routes have zero critical or serious axe-core violations in EN and HI', async ({

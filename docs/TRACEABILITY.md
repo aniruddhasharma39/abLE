@@ -14,14 +14,14 @@
 
 ## 2. System Architecture (`SA`)
 
-| ID      | Summary                                                        | Phase    | Module                                     | Status      |
-| :------ | :------------------------------------------------------------- | :------- | :----------------------------------------- | :---------- |
-| `SA-01` | Stateless services; server-side authz at gateway and service   | Phase 1a | `common/rbac`, `identity-consent`          | prototype   |
-| `SA-02` | UDID store physically isolated; signed URL access only         | Phase 1b | `providers/storage`, `seller-verification` | prototype   |
-| `SA-03` | Search index rebuildable from DB; zero contact or masked price | Phase 1d | `search-discovery`                         | not started |
-| `SA-04` | Asynchronous notifications with retries and in-app fallback    | Phase 1d | `common/notifications`                     | not started |
-| `SA-05` | Audit log written inside same DB transaction as audited action | Phase 1a | `common/audit`                             | prototype   |
-| `SA-06` | No component integrates payment, checkout, escrow, logistics   | Phase 1a | All (Invariant)                            | prototype   |
+| ID      | Summary                                                        | Phase    | Module                                     | Status    |
+| :------ | :------------------------------------------------------------- | :------- | :----------------------------------------- | :-------- |
+| `SA-01` | Stateless services; server-side authz at gateway and service   | Phase 1a | `common/rbac`, `identity-consent`          | prototype |
+| `SA-02` | UDID store physically isolated; signed URL access only         | Phase 1b | `providers/storage`, `seller-verification` | prototype |
+| `SA-03` | Search index rebuildable from DB; zero contact or masked price | Phase 1d | `search-discovery`                         | prototype |
+| `SA-04` | Asynchronous notifications with retries and in-app fallback    | Phase 1d | `common/notifications`                     | prototype |
+| `SA-05` | Audit log written inside same DB transaction as audited action | Phase 1a | `common/audit`                             | prototype |
+| `SA-06` | No component integrates payment, checkout, escrow, logistics   | Phase 1a | All (Invariant)                            | prototype |
 
 ## 3. Functional Requirements (`FR`)
 
@@ -101,24 +101,24 @@
 | `FR-PRIV-02` | `STARTING_FROM_RANGE` ("From ₹X" or "₹X – ₹Y", `X < Y`)                                     | Phase 1c | `profile-catalogue`, `inquiry-visibility`                     | prototype   |
 | `FR-PRIV-03` | `MASKED` ("Price on Request"); stored price never sent to client                            | Phase 1c | `profile-catalogue`, `inquiry-visibility`, `search-discovery` | prototype   |
 | `FR-PRIV-04` | Defaults: new listing `MASKED`, new profile `GATED`                                         | Phase 1c | `profile-catalogue`, `inquiry-visibility`                     | prototype   |
-| `FR-PRIV-05` | `PUBLIC_TO_LOGGED_IN` contact shown to verified Buyers only (never Guests or other Sellers) | Phase 1d | `inquiry-visibility`, `profile-catalogue`                     | not started |
-| `FR-PRIV-06` | `GATED` contact withheld everywhere until Seller accepts Buyer inquiry                      | Phase 1d | `inquiry-visibility`                                          | not started |
-| `FR-PRIV-07` | Seller channel selection (`phone`, `email`, `whatsapp`) for reveal                          | Phase 1d | `inquiry-visibility`                                          | not started |
+| `FR-PRIV-05` | `PUBLIC_TO_LOGGED_IN` contact shown to verified Buyers only (never Guests or other Sellers) | Phase 1d | `inquiry-visibility`, `profile-catalogue`                     | prototype   |
+| `FR-PRIV-06` | `GATED` contact withheld everywhere until Seller accepts Buyer inquiry                      | Phase 1d | `inquiry-visibility`                                          | prototype   |
+| `FR-PRIV-07` | Seller channel selection (`phone`, `email`, `whatsapp`) for reveal                          | Phase 1d | `inquiry-visibility`                                          | prototype   |
 | `FR-PRIV-08` | `PUBLIC_TO_LOGGED_IN` -> `GATED` policy notice & 90-day accepted-inquiry retention          | Phase 4  | `inquiry-visibility`, `common/scheduler`                      | not started |
 | `FR-PRIV-09` | Per-Buyer contact reveal rate limit (`<= 30 / 24 h`) & Admin flag                           | Phase 4  | `inquiry-visibility`, `common/rate-limit`                     | not started |
 | `FR-PRIV-10` | Contact reveal audit log & 12-month "Who has seen my contact" Seller view                   | Phase 4  | `inquiry-visibility`, `common/audit`                          | not started |
-| `FR-PRIV-11` | Contact rendered only via authenticated API; `noindex`, no structured markup                | Phase 1d | `frontend`, `inquiry-visibility`                              | not started |
+| `FR-PRIV-11` | Contact rendered only via authenticated API; `noindex`, no structured markup                | Phase 1d | `frontend`, `inquiry-visibility`                              | prototype   |
 
 ### 3.6 Search, Discovery & Filtering (`FR-SRCH`)
 
 | ID           | Summary                                                                               | Phase    | Module                                  | Status      |
 | :----------- | :------------------------------------------------------------------------------------ | :------- | :-------------------------------------- | :---------- |
-| `FR-SRCH-01` | Bilingual EN/HI FTS + transliteration ("gulab" <-> "गुलाब") + typo tolerance           | Phase 1d | `search-discovery`                      | not started |
-| `FR-SRCH-02` | AND filters (category, city/state, type, bulk, price mode/range, availability) in URL | Phase 1d | `search-discovery`, `frontend`          | not started |
-| `FR-SRCH-03` | Stable sort (Relevance, Newest, Nearest city, Recently active; tie-break ID)          | Phase 1d | `search-discovery`                      | not started |
-| `FR-SRCH-04` | Only `Active` listings of `Approved` Sellers indexed/returned (`<= 60 s` sync)        | Phase 1d | `search-discovery`                      | not started |
-| `FR-SRCH-05` | Keyboard pagination (20/page); focus moves to results heading on page change          | Phase 1d | `search-discovery`, `frontend`          | not started |
-| `FR-SRCH-06` | Guest search returns card summary only + "Log in to view profile" prompt              | Phase 1d | `search-discovery`, `frontend`          | not started |
+| `FR-SRCH-01` | Bilingual EN/HI FTS + transliteration ("gulab" <-> "गुलाब") + typo tolerance           | Phase 1d | `search-discovery`                      | prototype   |
+| `FR-SRCH-02` | AND filters (category, city/state, type, bulk, price mode/range, availability) in URL | Phase 1d | `search-discovery`, `frontend`          | prototype   |
+| `FR-SRCH-03` | Stable sort (Relevance, Newest, Nearest city, Recently active; tie-break ID)          | Phase 1d | `search-discovery`                      | prototype   |
+| `FR-SRCH-04` | Only `Active` listings of `Approved` Sellers indexed/returned (`<= 60 s` sync)        | Phase 1d | `search-discovery`                      | prototype   |
+| `FR-SRCH-05` | Keyboard pagination (20/page); focus moves to results heading on page change          | Phase 1d | `search-discovery`, `frontend`          | prototype   |
+| `FR-SRCH-06` | Guest search returns card summary only + "Log in to view profile" prompt              | Phase 1d | `search-discovery`, `frontend`          | prototype   |
 | `FR-SRCH-07` | Zero-result suggestions & general inquiry link for Buyers                             | Phase 4  | `search-discovery`, `frontend`          | not started |
 | `FR-SRCH-08` | Search rate limits (60/min IP, 120/min authenticated user)                            | Phase 4  | `common/rate-limit`, `search-discovery` | not started |
 
@@ -126,19 +126,19 @@
 
 | ID          | Summary                                                                                        | Phase    | Module                                       | Status      |
 | :---------- | :--------------------------------------------------------------------------------------------- | :------- | :------------------------------------------- | :---------- |
-| `FR-INQ-01` | Verified Buyer submits inquiry against listing or Seller profile                               | Phase 1d | `inquiry-visibility`                         | not started |
-| `FR-INQ-02` | Inquiry fields (need type, listing/profile ref, qty/date, city, budget, msg, channel, consent) | Phase 1d | `inquiry-visibility`                         | not started |
-| `FR-INQ-03` | Corporate inquiry fields (org name, designation, optional GSTIN) + badge                       | Phase 1d | `inquiry-visibility`, `frontend`             | not started |
-| `FR-INQ-04` | Inquiry Submit notification (`<= 60 s`) without Buyer contact                                  | Phase 1d | `inquiry-visibility`, `common/notifications` | not started |
-| `FR-INQ-05` | Seller Accept / Decline (10 s undo) / Report actions with confirmation                         | Phase 1d | `inquiry-visibility`, `frontend`             | not started |
-| `FR-INQ-06` | Atomic same-transaction two-way contact reveal on Accept                                       | Phase 1d | `inquiry-visibility`, `common/notifications` | not started |
-| `FR-INQ-07` | 7-day inquiry expiry, day-2/day-5 reminders, single re-submission                              | Phase 1d | `inquiry-visibility`, `common/scheduler`     | not started |
+| `FR-INQ-01` | Verified Buyer submits inquiry against listing or Seller profile                               | Phase 1d | `inquiry-visibility`                         | prototype   |
+| `FR-INQ-02` | Inquiry fields (need type, listing/profile ref, qty/date, city, budget, msg, channel, consent) | Phase 1d | `inquiry-visibility`                         | prototype   |
+| `FR-INQ-03` | Corporate inquiry fields (org name, designation, optional GSTIN) + badge                       | Phase 1d | `inquiry-visibility`, `frontend`             | prototype   |
+| `FR-INQ-04` | Inquiry Submit notification (`<= 60 s`) without Buyer contact                                  | Phase 1d | `inquiry-visibility`, `common/notifications` | prototype   |
+| `FR-INQ-05` | Seller Accept / Decline (10 s undo) / Report actions with confirmation                         | Phase 1d | `inquiry-visibility`, `frontend`             | prototype   |
+| `FR-INQ-06` | Atomic same-transaction two-way contact reveal on Accept                                       | Phase 1d | `inquiry-visibility`, `common/notifications` | prototype   |
+| `FR-INQ-07` | 7-day inquiry expiry, day-2/day-5 reminders, single re-submission                              | Phase 1d | `inquiry-visibility`, `common/scheduler`     | prototype   |
 | `FR-INQ-08` | Inquiry anti-spam caps (5/24h, 2/seller/7d, 2/24h for `< 24 h` accounts)                       | Phase 4  | `inquiry-visibility`, `common/rate-limit`    | not started |
 | `FR-INQ-09` | Inquiry text content screening (URLs, phones/emails, EN/HI abuse lexicon)                      | Phase 4  | `inquiry-visibility`                         | not started |
 | `FR-INQ-10` | Seller blocks Buyer immediately with neutral Buyer message                                     | Phase 3  | `inquiry-visibility`                         | not started |
 | `FR-INQ-11` | 3 Reported inquiries in 30 days auto-suspends Buyer inquiry rights                             | Phase 3  | `inquiry-visibility`, `moderation-analytics` | not started |
 | `FR-INQ-12` | Inquiry 24-month retention then anonymization job                                              | Phase 2  | `common/scheduler`, `inquiry-visibility`     | not started |
-| `FR-INQ-13` | No in-platform messaging/chat UI in v1                                                         | Phase 1d | `inquiry-visibility`, `frontend`             | not started |
+| `FR-INQ-13` | No in-platform messaging/chat UI in v1                                                         | Phase 1d | `inquiry-visibility`, `frontend`             | prototype   |
 
 ### 3.8 Reporting, Moderation, Admin & Audit (`FR-MOD`, `FR-ADM`, `FR-AUD`)
 
@@ -182,7 +182,7 @@
 | `IF-MED-05` | Weekly broken-embed link detector (`<= 7 d`)                                      | Phase 4  | `common/scheduler`, `profile-catalogue`                    | not started |
 | `IF-MED-06` | WebP/AVIF derivatives (`<= 200 KB` at `800 px`) + responsive `srcset`             | Phase 4  | `providers/storage`, `profile-catalogue`                   | not started |
 | `IF-MED-07` | Strip EXIF GPS metadata from all uploaded images                                  | Phase 4  | `profile-catalogue`                                        | not started |
-| `IF-NOT-01` | Delivery SLA targets (in-app <= 5 s, email <= 60 s, SMS <= 30 s)                  | Phase 1d | `common/notifications`, `providers/email`, `providers/sms` | not started |
+| `IF-NOT-01` | Delivery SLA targets (in-app <= 5 s, email <= 60 s, SMS <= 30 s)                  | Phase 1d | `common/notifications`, `providers/email`, `providers/sms` | prototype   |
 | `IF-NOT-02` | User per-event notification channel preferences (mandatory security/legal)        | Phase 4  | `common/notifications`                                     | not started |
 | `IF-NOT-03` | TRAI DLT-registered SMS templates; zero UDID or contact data in SMS               | Phase 4  | `providers/sms`                                            | not started |
 | `IF-NOT-04` | 3x exponential retry then flag undeliverable & fall back to in-app                | Phase 4  | `common/notifications`                                     | not started |
@@ -252,7 +252,7 @@
 | `DM-SLP` | SellerProfiles table (verification state, profile, privacy, guardian fields)  | Phase 1b | `seller-verification`, `profile-catalogue`, `migrations` | prototype   |
 | `DM-UDV` | UDIDVerifications table (attempts, encrypted/hashed ID, object key, decision) | Phase 1b | `seller-verification`, `migrations`                      | prototype   |
 | `DM-LST` | Listings table (Product/Service, price modes, FSSAI, FTS vector)              | Phase 1c | `profile-catalogue`, `search-discovery`, `migrations`    | prototype   |
-| `DM-INQ` | Inquiries table (need type, encrypted snapshot, state, expiry, reveal TTL)    | Phase 1d | `inquiry-visibility`, `migrations`                       | not started |
+| `DM-INQ` | Inquiries table (need type, encrypted snapshot, state, expiry, reveal TTL)    | Phase 1d | `inquiry-visibility`, `migrations`                       | prototype   |
 | `DM-RPT` | Reports table (target, reason, priority, status, SLA timestamps)              | Phase 3  | `moderation-analytics`, `migrations`                     | not started |
 | `DM-AUD` | AuditLogs table (monotonic ID, actor, on_behalf_of, hashes, IP, request ID)   | Phase 1a | `common/audit`, `migrations`                             | prototype   |
 
@@ -271,7 +271,7 @@
 | `RK-07` | Buyer harassment P1 SLA, lexicon, instant block, gated reveal                     | Phase 3  | `inquiry-visibility`, `moderation-analytics`  | not started |
 | `RK-08` | Revealed contact misuse audit, report & revocation                                | Phase 4  | `inquiry-visibility`, `moderation-analytics`  | not started |
 | `RK-09` | Anti-scraping gating, 30/day reveal cap, bot & honeypot controls                  | Phase 4  | `inquiry-visibility`, `common/rate-limit`     | not started |
-| `RK-10` | Unanswered inquiry reminders, 7d expiry, private Seller response rate             | Phase 1d | `inquiry-visibility`, `common/scheduler`      | not started |
+| `RK-10` | Unanswered inquiry reminders, 7d expiry, private Seller response rate             | Phase 1d | `inquiry-visibility`, `common/scheduler`      | prototype   |
 | `RK-11` | Assisted operation, Hindi UI, accessible UX for digital literacy barriers         | Phase 2  | `identity-consent`, `frontend`                | not started |
 | `RK-12` | Guardian misuse guardrails (audit actor/on_behalf_of, UDID lock, revoke)          | Phase 2  | `identity-consent`, `common/audit`            | not started |
 | `RK-13` | Offline dispute disclaimers, Terms notice, safe-dealing guide & report flow       | Phase 1c | `frontend`, `moderation-analytics`            | prototype   |
@@ -296,7 +296,7 @@
 | Supporting Entity: `Categories`                         | Seeded Product/Service taxonomy (`PRODUCT`/`SERVICE`, `name_en`, `name_hi`)     | Phase 1c | `profile-catalogue`, `migrations`                      | prototype         |
 | Supporting Entity: `MediaAssets`                        | Uploaded image metadata, alt text, private/public object keys                   | Phase 1c | `profile-catalogue`, `providers/storage`, `migrations` | prototype         |
 | Supporting Entity: `ConsentRecords`                     | DPDP itemized consent grants and withdrawals                                    | Phase 1a | `identity-consent`, `migrations`                       | prototype         |
-| Supporting Entity: `Notifications`                      | In-app notification inbox & email/SMS delivery state                            | Phase 1d | `common/notifications`, `migrations`                   | not started       |
+| Supporting Entity: `Notifications`                      | In-app notification inbox & email/SMS delivery state                            | Phase 1d | `common/notifications`, `migrations`                   | prototype         |
 | Supporting Entity: `SellerBlocks`                       | Seller-to-Buyer block pairs                                                     | Phase 3  | `inquiry-visibility`, `migrations`                     | not started       |
 | Supporting Entity: `DataRequests`                       | DPDP Access / Correction / Erasure SLA tracker                                  | Phase 2  | `identity-consent`, `migrations`                       | not started       |
 | Amendments `AM-01`..`AM-05`                             | Authoritative PO overrides (PWA v1, manual UDID, minor draft, 2+ Admins, stack) | Phase 0+ | `docs/SRS-AMENDMENTS.md`                               | done (documented) |

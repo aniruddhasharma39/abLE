@@ -8,6 +8,11 @@ export const APP_ROUTES = Object.freeze({
   ADMIN_VERIFICATION: '/admin/verification',
   SELLER_PROFILE: '/seller/profile',
   SELLER_LISTINGS: '/seller/listings',
+  SELLER_INQUIRIES: '/seller/inquiries',
+  BUYER_INQUIRIES: '/buyer/inquiries',
   PUBLIC_PROFILE: '/sellers/:sellerId',
+  INQUIRE_SELLER: '/sellers/:sellerId/inquire',
   LISTING_DETAIL: '/listings/:listingId',
+  SEARCH: '/search',
+  NOTIFICATIONS: '/notifications',
 });

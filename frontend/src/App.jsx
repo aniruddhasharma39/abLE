@@ -19,6 +19,13 @@ import {
   SellerListingsPage,
   SellerProfileEditorPage,
 } from './features/profile-catalogue/index.js';
+import { SearchPage } from './features/search-discovery/index.js';
+import {
+  BuyerInquiriesPage,
+  NotificationsPage,
+  SellerInquiriesPage,
+  SubmitInquiryPage,
+} from './features/inquiry-visibility/index.js';
 
 // Code-split Admin route area per TECH-STACK.md & NFR-PERF-06.
 const AdminVerificationQueuePage = lazy(() =>
@@ -42,6 +49,12 @@ function HomePage() {
         <FormattedMessage id="app.homeIntro" />
       </p>
       <div className="flex flex-wrap gap-4">
+        <Link
+          to={APP_ROUTES.SEARCH}
+          className="inline-flex min-h-11 items-center rounded border-2 border-slate-900 px-5 py-2 text-base font-medium text-slate-900"
+        >
+          <FormattedMessage id="app.searchCta" />
+        </Link>
         <Link
           to={APP_ROUTES.JOIN_SELLER}
           className="inline-flex min-h-11 items-center rounded bg-slate-900 px-5 py-2 text-base font-medium text-white"
@@ -80,6 +93,7 @@ function AppShell({ locale, setLocale }) {
   }
 
   const isSeller = session?.user?.role === USER_ROLES.SELLER;
+  const isBuyer = session?.user?.role === USER_ROLES.BUYER;
   const isAdminReviewer =
     session?.user?.role === USER_ROLES.ADMIN &&
     (session.user.adminScopes?.includes(ADMIN_SCOPES.REVIEWER) ||
@@ -108,6 +122,12 @@ function AppShell({ locale, setLocale }) {
               aria-label={intl.formatMessage({ id: 'app.navLabel' })}
               className="flex flex-wrap gap-3"
             >
+              <Link
+                to={APP_ROUTES.SEARCH}
+                className="inline-flex min-h-11 items-center px-2 underline"
+              >
+                <FormattedMessage id="app.searchCta" />
+              </Link>
               <Link
                 to={APP_ROUTES.JOIN_SELLER}
                 className="inline-flex min-h-11 items-center px-2 underline"
@@ -140,7 +160,21 @@ function AppShell({ locale, setLocale }) {
                   >
                     <FormattedMessage id="app.sellerListingsCta" />
                   </Link>
+                  <Link
+                    to={APP_ROUTES.SELLER_INQUIRIES}
+                    className="inline-flex min-h-11 items-center px-2 underline"
+                  >
+                    <FormattedMessage id="app.sellerInquiriesCta" />
+                  </Link>
                 </>
+              ) : null}
+              {isBuyer ? (
+                <Link
+                  to={APP_ROUTES.BUYER_INQUIRIES}
+                  className="inline-flex min-h-11 items-center px-2 underline"
+                >
+                  <FormattedMessage id="app.buyerInquiriesCta" />
+                </Link>
               ) : null}
               {isAdminReviewer ? (
                 <Link
@@ -151,12 +185,20 @@ function AppShell({ locale, setLocale }) {
                 </Link>
               ) : null}
               {session ? (
-                <Link
-                  to={APP_ROUTES.ACCOUNT}
-                  className="inline-flex min-h-11 items-center px-2 underline"
-                >
-                  <FormattedMessage id="app.accountCta" />
-                </Link>
+                <>
+                  <Link
+                    to={APP_ROUTES.NOTIFICATIONS}
+                    className="inline-flex min-h-11 items-center px-2 underline"
+                  >
+                    <FormattedMessage id="app.notificationsCta" />
+                  </Link>
+                  <Link
+                    to={APP_ROUTES.ACCOUNT}
+                    className="inline-flex min-h-11 items-center px-2 underline"
+                  >
+                    <FormattedMessage id="app.accountCta" />
+                  </Link>
+                </>
               ) : (
                 <Link
                   to={APP_ROUTES.LOGIN}
@@ -247,6 +289,26 @@ function AppShell({ locale, setLocale }) {
             <Route
               path={APP_ROUTES.LISTING_DETAIL}
               element={<ListingDetailPage session={session} locale={locale} />}
+            />
+            <Route
+              path={APP_ROUTES.SEARCH}
+              element={<SearchPage session={session} locale={locale} />}
+            />
+            <Route
+              path={APP_ROUTES.INQUIRE_SELLER}
+              element={<SubmitInquiryPage session={session} />}
+            />
+            <Route
+              path={APP_ROUTES.SELLER_INQUIRIES}
+              element={<SellerInquiriesPage session={session} />}
+            />
+            <Route
+              path={APP_ROUTES.BUYER_INQUIRIES}
+              element={<BuyerInquiriesPage session={session} />}
+            />
+            <Route
+              path={APP_ROUTES.NOTIFICATIONS}
+              element={<NotificationsPage session={session} />}
             />
           </Routes>
         </Suspense>
