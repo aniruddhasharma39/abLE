@@ -52,6 +52,11 @@
     "totpPrompt": "Enter the 6-digit code from your authenticator app.",
     "submitLogin": "Log In",
     "loginSuccess": "Logged in successfully.",
+    "forgotPassword": "Forgot Password?",
+    "managerLoginToggle": "Log in as Guardian/Caregiver (Mobile OTP)",
+    "passwordLoginToggle": "Back to Email & Password Login",
+    "managerMobile": "Guardian/Caregiver Mobile Number",
+    "managerLoginSubmit": "Log In as Guardian/Caregiver",
     "errorSummaryHeading": "Please fix the following errors:",
     "requiredField": "This field is required.",
     "captchaLabel": "Security check: what is {{a}} + {{b}}?"
@@ -79,7 +84,18 @@
     "consentNotifications": "I consent to receiving inquiry notifications.",
     "submitBuyer": "Create Buyer Account",
     "submitSellerDraft": "Save Seller Draft",
-    "draftSaved": "Draft saved automatically."
+    "draftSaved": "Draft saved automatically.",
+    "requestOtp": "Request OTP",
+    "otpLabel": "OTP Code (from SMS/Email)",
+    "otpSentHint": "Open /dev/outbox to copy your OTP.",
+    "contactRequired": "Provide either an email or mobile number.",
+    "stepProgress": "Step {{step}} of 3",
+    "statusLabel": "Status",
+    "saveAndContinue": "Save & Continue",
+    "back": "Back",
+    "draftSummary": "Draft Summary",
+    "editDetails": "Edit Details",
+    "continueToUdid": "Continue to UDID Verification"
   },
   "udid": {
     "sellerHeading": "UDID Verification",
@@ -104,7 +120,8 @@
     "approve": "Approve",
     "reject": "Reject",
     "reasonCode": "Rejection Reason Code",
-    "noteLabel": "Reviewer Note (min 20 characters on reject)"
+    "noteLabel": "Reviewer Note (min 20 characters on reject)",
+    "managerBlocked": "Guardians/Caregivers cannot submit or modify UDID numbers. Only the Seller can complete UDID verification."
   },
   "consent": {
     "heading": "Privacy & Consent Settings",

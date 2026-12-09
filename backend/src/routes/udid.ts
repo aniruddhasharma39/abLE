@@ -69,6 +69,7 @@ export function createUdidRouter(deps: UdidRouterDeps): Router {
     res.json({
       verificationState: spRes.rows[0]?.verification_state ?? 'DRAFT',
       maskedUdid: latest ? maskUdid(decryptUdid(latest.udid_number_enc)) : null,
+      isManagerSession: Boolean(req.authUser.onBehalfOfId),
       latestVerification: latest
         ? {
             verificationId: latest.verification_id,
@@ -84,6 +85,25 @@ export function createUdidRouter(deps: UdidRouterDeps): Router {
   router.post('/seller/udid/submit', async (req: Request, res: Response) => {
     if (!req.authUser || (req.authUser.role !== 'SELLER_OTHER' && req.authUser.role !== 'SELLER_APPROVED')) {
       res.status(403).json({ error: { code: 'FORBIDDEN', message: 'Seller access required.' } });
+      return;
+    }
+    if (req.authUser.onBehalfOfId) {
+      await writeAuditLog(pool, {
+        actorId: req.authUser.userId,
+        onBehalfOfId: req.authUser.onBehalfOfId,
+        actorRole: req.authUser.role,
+        action: 'RBAC_DENIED:udid_manager_blocked',
+        targetType: 'UDID_VERIFICATION',
+        targetId: req.authUser.userId,
+        ipAddress: req.ip ?? null,
+        requestId: req.requestId ?? null,
+      }).catch(() => {});
+      res.status(403).json({
+        error: {
+          code: 'FORBIDDEN',
+          message: 'Guardians/Caregivers cannot submit or modify UDID numbers.',
+        },
+      });
       return;
     }
     const parsed = submitSchema.safeParse(req.body);

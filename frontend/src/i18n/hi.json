@@ -52,6 +52,11 @@
     "totpPrompt": "अपने ऑथेंटिकेटर ऐप से 6-अंकीय कोड दर्ज करें।",
     "submitLogin": "लॉग इन",
     "loginSuccess": "सफलतापूर्वक लॉग इन हो गया।",
+    "forgotPassword": "पासवर्ड भूल गए?",
+    "managerLoginToggle": "अभिभावक/देखभालकर्ता के रूप में लॉग इन करें (मोबाइल OTP)",
+    "passwordLoginToggle": "ईमेल और पासवर्ड लॉगिन पर वापस जाएं",
+    "managerMobile": "अभिभावक/देखभालकर्ता मोबाइल नंबर",
+    "managerLoginSubmit": "अभिभावक/देखभालकर्ता के रूप में लॉग इन करें",
     "errorSummaryHeading": "कृपया निम्नलिखित त्रुटियों को सुधारें:",
     "requiredField": "यह फ़ील्ड आवश्यक है।",
     "captchaLabel": "सुरक्षा जांच: {{a}} + {{b}} कितना होता है?"
@@ -79,7 +84,18 @@
     "consentNotifications": "मैं पूछताछ सूचनाओं की सहमति देता/देती हूँ।",
     "submitBuyer": "खरीदार खाता बनाएं",
     "submitSellerDraft": "विक्रेता ड्राफ्ट सहेजें",
-    "draftSaved": "ड्राफ्ट स्वचालित रूप से सहेजा गया।"
+    "draftSaved": "ड्राफ्ट स्वचालित रूप से सहेजा गया।",
+    "requestOtp": "OTP का अनुरोध करें",
+    "otpLabel": "OTP कोड (SMS/ईमेल से)",
+    "otpSentHint": "अपना OTP कॉपी करने के लिए /dev/outbox खोलें।",
+    "contactRequired": "ईमेल या मोबाइल नंबर में से कोई एक दर्ज करें।",
+    "stepProgress": "चरण {{step}} / 3",
+    "statusLabel": "स्थिति",
+    "saveAndContinue": "सहेजें और आगे बढ़ें",
+    "back": "पीछे",
+    "draftSummary": "ड्राफ्ट सारांश",
+    "editDetails": "विवरण संपादित करें",
+    "continueToUdid": "UDID सत्यापन पर आगे बढ़ें"
   },
   "udid": {
     "sellerHeading": "UDID सत्यापन",
@@ -104,7 +120,8 @@
     "approve": "स्वीकृत करें",
     "reject": "अस्वीकृत करें",
     "reasonCode": "अस्वीकृति कारण कोड",
-    "noteLabel": "समीक्षक नोट (अस्वीकृति पर कम से कम 20 अक्षर)"
+    "noteLabel": "समीक्षक नोट (अस्वीकृति पर कम से कम 20 अक्षर)",
+    "managerBlocked": "अभिभावक/देखभालकर्ता UDID नंबर जमा या संशोधित नहीं कर सकते। केवल विक्रेता ही UDID सत्यापन पूरा कर सकता है।"
   },
   "consent": {
     "heading": "गोपनीयता और सहमति सेटिंग्स",
