@@ -50,6 +50,8 @@ const JoinSellerPage = lazy(() => import('./pages/JoinSellerPage'));
 const LoginPage = lazy(() => import('./pages/LoginPage'));
 const ConsentSettingsPage = lazy(() => import('./pages/ConsentSettingsPage'));
 const DevOutboxPage = lazy(() => import('./pages/DevOutboxPage'));
+const SellerVerificationPage = lazy(() => import('./pages/SellerVerificationPage'));
+const AdminVerificationsPage = lazy(() => import('./pages/AdminVerificationsPage'));
 
 const AccessibilityPage = lazy(async () => ({
   default: function AccessibilityPage() {
@@ -172,6 +174,8 @@ export function AppShell() {
             <Route path="/join/seller" element={<JoinSellerPage />} />
             <Route path="/login" element={<LoginPage />} />
             <Route path="/settings/consent" element={<ConsentSettingsPage />} />
+            <Route path="/seller/verification" element={<SellerVerificationPage />} />
+            <Route path="/admin/verifications" element={<AdminVerificationsPage />} />
             {import.meta.env.DEV && <Route path="/dev/outbox" element={<DevOutboxPage />} />}
             <Route path="/accessibility" element={<AccessibilityPage />} />
             <Route path="/terms" element={<LegalPage kind="terms" />} />

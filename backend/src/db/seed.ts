@@ -58,7 +58,62 @@ async function main() {
         );
       }
     }
-    console.log('Seeded Admin (TOTP: JBSWY3DPEHPK3PXP), Buyer, and Seller (DRAFT) accounts.');
+    const sellerStates = [
+      'DRAFT',
+      'PENDING_VERIFICATION',
+      'APPROVED',
+      'REJECTED',
+      'SUSPENDED',
+      'UDID_EXPIRED',
+    ] as const;
+
+    for (const state of sellerStates) {
+      const email = `seller-${state.toLowerCase()}@divyang-marketplace.local`;
+      const passwordHash = await hashPassword('SellerPassword123!');
+      const res = await pool.query<{ user_id: string }>(
+        `INSERT INTO users (role, email, email_verified, password_hash, display_name, account_status, preferred_language, city, state)
+         VALUES ('SELLER', $1, TRUE, $2, $3, 'ACTIVE', 'en', 'Jaipur', 'Rajasthan')
+         ON CONFLICT (email) DO UPDATE SET password_hash = EXCLUDED.password_hash
+         RETURNING user_id`,
+        [email, passwordHash, `Seller ${state}`],
+      );
+      if (res.rows[0]) {
+        await pool.query(
+          `INSERT INTO seller_profiles (seller_id, verification_state, city, state)
+           VALUES ($1, $2, 'Jaipur', 'Rajasthan')
+           ON CONFLICT (seller_id) DO UPDATE SET verification_state = EXCLUDED.verification_state`,
+          [res.rows[0].user_id, state],
+        );
+      }
+    }
+
+    // Seed one APPROVED seller with Temporary UDID expiring in 6 days
+    const tempEmail = 'seller-temp-expiring@divyang-marketplace.local';
+    const tempHash = await hashPassword('SellerPassword123!');
+    const tempUser = await pool.query<{ user_id: string }>(
+      `INSERT INTO users (role, email, email_verified, password_hash, display_name, account_status, preferred_language, city, state)
+       VALUES ('SELLER', $1, TRUE, $2, 'Temp UDID Seller', 'ACTIVE', 'en', 'Pune', 'Maharashtra')
+       ON CONFLICT (email) DO UPDATE SET password_hash = EXCLUDED.password_hash
+       RETURNING user_id`,
+      [tempEmail, tempHash],
+    );
+    if (tempUser.rows[0]) {
+      const sid = tempUser.rows[0].user_id;
+      await pool.query(
+        `INSERT INTO seller_profiles (seller_id, verification_state, city, state)
+         VALUES ($1, 'APPROVED', 'Pune', 'Maharashtra')
+         ON CONFLICT (seller_id) DO UPDATE SET verification_state = 'APPROVED'`,
+        [sid],
+      );
+      const validUntil = new Date(Date.now() + 6 * 86400_000).toISOString().slice(0, 10);
+      await pool.query(
+        `INSERT INTO udid_verifications (seller_id, attempt_no, udid_number_enc, udid_number_hash, document_type, document_object_key, validity_type, valid_until, status, decided_at)
+         VALUES ($1, 1, 'enc-temp', 'hash-temp-' || $1, 'UDID_CARD', 'udid-private/temp', 'TEMPORARY', $2::date, 'APPROVED', NOW())`,
+        [sid, validUntil],
+      );
+    }
+
+    console.log('Seeded Admin, Buyer, and Sellers (all 6 states + 6-day expiring Temporary UDID).');
   } finally {
     await pool.end();
   }

@@ -372,8 +372,12 @@ export function createAuthRouter(deps: AuthRouterDeps): Router {
     }
 
     if (user.role === 'ADMIN') {
-      if (!user.mfa_secret_enc || !totpCode || !verifyTotpCode(user.mfa_secret_enc, totpCode)) {
-        res.status(401).json({ error: { code: 'MFA_REQUIRED', message: 'Valid TOTP code is required for Admin login.' } });
+      if (!totpCode) {
+        res.status(200).json({ mfaRequired: true });
+        return;
+      }
+      if (!user.mfa_secret_enc || !verifyTotpCode(user.mfa_secret_enc, totpCode)) {
+        res.status(401).json({ error: { code: 'MFA_INVALID', message: 'Invalid TOTP code.' } });
         return;
       }
     }

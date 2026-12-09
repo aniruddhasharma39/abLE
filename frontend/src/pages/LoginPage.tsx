@@ -7,17 +7,29 @@ export default function LoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [totpCode, setTotpCode] = useState('');
+  const [mfaStep, setMfaStep] = useState(false);
   const [message, setMessage] = useState('');
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setMessage('');
     try {
-      const res = await apiFetch<{ accessToken: string }>('/auth/login', {
+      const res = await apiFetch<{ accessToken?: string; mfaRequired?: boolean }>('/auth/login', {
         method: 'POST',
-        body: JSON.stringify({ email, password, totpCode: totpCode || undefined }),
+        body: JSON.stringify({
+          email,
+          password,
+          totpCode: mfaStep ? totpCode : undefined,
+        }),
       });
-      window.localStorage.setItem('divyang_token', res.accessToken);
-      setMessage(t('auth.loginSuccess'));
+      if (res.mfaRequired) {
+        setMfaStep(true);
+        return;
+      }
+      if (res.accessToken) {
+        window.localStorage.setItem('divyang_token', res.accessToken);
+        setMessage(t('auth.loginSuccess'));
+      }
     } catch (err) {
       setMessage(err instanceof Error ? err.message : 'Login failed');
     }
@@ -28,18 +40,44 @@ export default function LoginPage() {
       <h1 id="login-heading">{t('auth.loginHeading')}</h1>
       {message && <p role="status">{message}</p>}
       <form className="form-card" onSubmit={handleSubmit}>
-        <div className="field">
-          <label htmlFor="login-email">{t('auth.email')}</label>
-          <input id="login-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
-        </div>
-        <div className="field">
-          <label htmlFor="login-password">{t('auth.password')}</label>
-          <input id="login-password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} required />
-        </div>
-        <div className="field">
-          <label htmlFor="login-totp">{t('auth.totpCode')}</label>
-          <input id="login-totp" type="text" value={totpCode} onChange={(e) => setTotpCode(e.target.value)} />
-        </div>
+        {!mfaStep ? (
+          <>
+            <div className="field">
+              <label htmlFor="login-email">{t('auth.email')}</label>
+              <input
+                id="login-email"
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                required
+              />
+            </div>
+            <div className="field">
+              <label htmlFor="login-password">{t('auth.password')}</label>
+              <input
+                id="login-password"
+                type="password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                required
+              />
+            </div>
+          </>
+        ) : (
+          <div className="field">
+            <p>{t('auth.totpPrompt')}</p>
+            <label htmlFor="login-totp">{t('auth.totpCode')}</label>
+            <input
+              id="login-totp"
+              type="text"
+              inputMode="numeric"
+              value={totpCode}
+              onChange={(e) => setTotpCode(e.target.value)}
+              required
+              autoFocus
+            />
+          </div>
+        )}
         <button type="submit">{t('auth.submitLogin')}</button>
       </form>
     </section>

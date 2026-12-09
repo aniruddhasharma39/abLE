@@ -10,6 +10,7 @@ import { createAuthMiddleware } from './middleware/auth.js';
 import { createAccessibleCaptchaProvider } from './auth/captcha.js';
 import { createDevNotificationProvider } from './notifications/provider.js';
 import { createAuthRouter } from './routes/auth.js';
+import { createUdidRouter } from './routes/udid.js';
 
 export interface AppDeps {
   pool: Pool;
@@ -45,14 +46,23 @@ export function createApp(deps: AppDeps) {
     res.status(httpStatus).json({ status, db, storage });
   });
 
+  const notifications = createDevNotificationProvider();
   app.use(
     '/api',
     createAuthRouter({
       pool: deps.pool,
       jwtSecret,
       captcha: createAccessibleCaptchaProvider(),
-      notifications: createDevNotificationProvider(),
+      notifications,
       nodeEnv,
+    }),
+  );
+  app.use(
+    '/api',
+    createUdidRouter({
+      pool: deps.pool,
+      jwtSecret,
+      notifications,
     }),
   );
 

@@ -13,7 +13,8 @@
     "typecheck": "npm run typecheck --workspace=backend && npm run typecheck --workspace=frontend",
     "test": "npm run test --workspace=backend && npm run test --workspace=frontend",
     "test:e2e": "npm run test:e2e --workspace=frontend",
-    "seed": "npm run seed --workspace=backend"
+    "seed": "npm run seed --workspace=backend",
+    "jobs:expiry": "npm run jobs:expiry --workspace=backend"
   },
   "devDependencies": {
     "prettier": "^3.10.2"

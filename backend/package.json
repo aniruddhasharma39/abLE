@@ -9,7 +9,8 @@
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "test": "vitest run",
-    "seed": "tsx src/db/seed.ts"
+    "seed": "tsx src/db/seed.ts",
+    "jobs:expiry": "tsx src/jobs/expiry.ts"
   },
   "dependencies": {
     "argon2": "^0.45.2",
