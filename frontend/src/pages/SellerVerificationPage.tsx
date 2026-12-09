@@ -10,18 +10,20 @@ export default function SellerVerificationPage() {
   const [documentType, setDocumentType] = useState<'UDID_CARD' | 'DISABILITY_CERTIFICATE'>('UDID_CARD');
   const [validityType, setValidityType] = useState<'PERMANENT' | 'TEMPORARY'>('PERMANENT');
   const [validUntil, setValidUntil] = useState('');
+  const [isManagerSession, setIsManagerSession] = useState(false);
   const [message, setMessage] = useState('');
 
   const token = typeof window !== 'undefined' ? window.localStorage.getItem('divyang_token') : null;
 
   useEffect(() => {
     if (!token) return;
-    void apiFetch<{ verificationState: string; maskedUdid: string | null }>('/seller/udid/status', {
+    void apiFetch<{ verificationState: string; maskedUdid: string | null; isManagerSession?: boolean }>('/seller/udid/status', {
       headers: { Authorization: `Bearer ${token}` },
     })
       .then((res) => {
         setStatus(res.verificationState);
         setMaskedUdid(res.maskedUdid);
+        setIsManagerSession(Boolean(res.isManagerSession));
       })
       .catch(() => {});
   }, [token]);
@@ -64,11 +66,16 @@ export default function SellerVerificationPage() {
         )}
         <p>{t('udid.turnaround')}</p>
       </div>
+      {isManagerSession && (
+        <div className="error-summary" role="alert">
+          <p>{t('udid.managerBlocked')}</p>
+        </div>
+      )}
       {message && <p role="status">{message}</p>}
       <form className="form-card" onSubmit={handleSubmit}>
         <div className="field">
           <label htmlFor="udid-num">{t('udid.udidNumber')}</label>
-          <input id="udid-num" type="text" value={udidNumber} onChange={(e) => setUdidNumber(e.target.value)} required />
+          <input id="udid-num" type="text" value={udidNumber} onChange={(e) => setUdidNumber(e.target.value)} disabled={isManagerSession} required />
         </div>
         <div className="field">
           <label htmlFor="udid-doc-type">{t('udid.documentType')}</label>
@@ -90,7 +97,7 @@ export default function SellerVerificationPage() {
             <input id="udid-expiry" type="date" value={validUntil} onChange={(e) => setValidUntil(e.target.value)} required />
           </div>
         )}
-        <button type="submit">{t('udid.submit')}</button>
+        <button type="submit" disabled={isManagerSession}>{t('udid.submit')}</button>
       </form>
     </section>
   );

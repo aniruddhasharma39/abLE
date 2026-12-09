@@ -51,7 +51,7 @@ export default function JoinBuyerPage() {
         method: 'POST',
         body: JSON.stringify({ target }),
       });
-      setStatusMsg(`${res.message} Open /dev/outbox to copy your OTP.`);
+      setStatusMsg(`${res.message} ${t('onboarding.otpSentHint')}`);
     } catch (err) {
       setErrors({ form: err instanceof Error ? err.message : 'Failed to send OTP' });
       setTimeout(() => errorSummaryRef.current?.focus(), 0);
@@ -63,7 +63,7 @@ export default function JoinBuyerPage() {
     const nextErrors: Record<string, string> = {};
     if (!displayName.trim()) nextErrors.displayName = t('auth.requiredField');
     if (!email.trim() && !mobile.trim()) {
-      nextErrors.contact = 'Provide either an email or mobile number.';
+      nextErrors.contact = t('onboarding.contactRequired');
     }
     if (!city.trim()) nextErrors.city = t('auth.requiredField');
     if (!state.trim()) nextErrors.state = t('auth.requiredField');
@@ -79,7 +79,7 @@ export default function JoinBuyerPage() {
 
     setErrors({});
     try {
-      const res = await apiFetch<{ message: string; accessToken?: string }>('/auth/register/buyer', {
+      const res = await apiFetch<{ message: string; accessToken?: string; refreshToken?: string }>('/auth/register/buyer', {
         method: 'POST',
         body: JSON.stringify({
           displayName,
@@ -99,6 +99,9 @@ export default function JoinBuyerPage() {
       });
       if (res.accessToken) {
         window.localStorage.setItem('divyang_token', res.accessToken);
+        if (res.refreshToken) {
+          window.localStorage.setItem('divyang_refresh_token', res.refreshToken);
+        }
         setStatusMsg(res.message);
         navigate('/');
       } else {
@@ -147,11 +150,11 @@ export default function JoinBuyerPage() {
         </div>
         <div className="field">
           <button type="button" onClick={handleRequestOtp}>
-            Request OTP
+            {t('onboarding.requestOtp')}
           </button>
         </div>
         <div className="field">
-          <label htmlFor="buyer-otp">OTP Code (from SMS/Email)</label>
+          <label htmlFor="buyer-otp">{t('onboarding.otpLabel')}</label>
           <input id="buyer-otp" type="text" value={otpCode} onChange={(e) => setOtpCode(e.target.value)} />
         </div>
         <div className="field">

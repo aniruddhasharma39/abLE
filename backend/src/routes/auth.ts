@@ -412,6 +412,7 @@ export function createAuthRouter(deps: AuthRouterDeps): Router {
       managerRelation: row.manager_relation ?? '',
       managerMobile: row.manager_mobile ?? '',
       verificationState: row.verification_state,
+      isManagerSession: Boolean(req.authUser.onBehalfOfId),
     });
   });
 
@@ -460,6 +461,17 @@ export function createAuthRouter(deps: AuthRouterDeps): Router {
         req.authUser.userId,
       ],
     );
+    await writeAuditLog(pool, {
+      actorId: req.authUser.userId,
+      onBehalfOfId: req.authUser.onBehalfOfId ?? null,
+      actorRole: req.authUser.role,
+      action: 'SELLER_DRAFT_UPDATED',
+      targetType: 'SELLER_PROFILE',
+      targetId: req.authUser.userId,
+      afterState: { city: data.city, state: data.state, managedByFlag: data.managedByFlag },
+      ipAddress: req.ip ?? null,
+      requestId: req.requestId ?? null,
+    });
     res.status(200).json({ verificationState: 'DRAFT', message: 'Seller draft updated.' });
   });
 
@@ -487,13 +499,19 @@ export function createAuthRouter(deps: AuthRouterDeps): Router {
     }
 
     const genericMsg = 'If this contact can be used, you will receive a verification code.';
-    const existing = await pool.query(
-      'SELECT 1 FROM users WHERE LOWER(email) = LOWER($1) OR mobile = $1',
+    const managerMatch = await pool.query(
+      'SELECT 1 FROM seller_profiles WHERE managed_by_flag = TRUE AND manager_mobile = $1 LIMIT 1',
       [target],
     );
-    if (existing.rows.length > 0) {
-      res.status(200).json({ message: genericMsg });
-      return;
+    if (managerMatch.rows.length === 0) {
+      const existing = await pool.query(
+        'SELECT 1 FROM users WHERE LOWER(email) = LOWER($1) OR mobile = $1',
+        [target],
+      );
+      if (existing.rows.length > 0) {
+        res.status(200).json({ message: genericMsg });
+        return;
+      }
     }
 
     const code = generateOtpCode();
@@ -623,6 +641,119 @@ export function createAuthRouter(deps: AuthRouterDeps): Router {
       userId: user.user_id,
       verificationState,
     });
+  });
+
+  router.post('/auth/manager/login', async (req: Request, res: Response) => {
+    const mobile = String(req.body?.mobile ?? '').trim();
+    const otpCode = String(req.body?.otpCode ?? '').trim();
+    if (!mobile || !otpCode) {
+      res.status(400).json({ error: { code: 'VALIDATION_ERROR', message: 'Manager mobile and OTP code are required.' } });
+      return;
+    }
+    const otpResult = await verifyAndConsumeOtp(pool, mobile, otpCode);
+    if (!otpResult.ok) {
+      res.status(otpResult.status).json({ error: { code: otpResult.code, message: otpResult.message } });
+      return;
+    }
+
+    const sellerRes = await pool.query<{
+      user_id: string;
+      account_status: string;
+      verification_state: string;
+      manager_name: string | null;
+    }>(
+      `SELECT u.user_id, u.account_status, sp.verification_state, sp.manager_name
+       FROM seller_profiles sp
+       JOIN users u ON u.user_id = sp.seller_id
+       WHERE sp.managed_by_flag = TRUE AND sp.manager_mobile = $1
+       ORDER BY sp.created_at DESC
+       LIMIT 1`,
+      [mobile],
+    );
+    const seller = sellerRes.rows[0];
+    if (!seller || seller.account_status !== 'ACTIVE') {
+      res.status(401).json({ error: { code: 'INVALID_CREDENTIALS', message: 'No active managed seller account found for this mobile.' } });
+      return;
+    }
+
+    const rbacRole: RbacRole = seller.verification_state === 'APPROVED' ? 'SELLER_APPROVED' : 'SELLER_OTHER';
+    const accessToken = signAccessToken(
+      { sub: seller.user_id, role: rbacRole, onBehalfOfId: seller.user_id, mfaVerified: false },
+      jwtSecret,
+    );
+    const refreshToken = generateRefreshToken();
+    const refreshExpires = new Date(Date.now() + REFRESH_TOKEN_TTL_DAYS * 86400_000);
+    await pool.query(
+      'INSERT INTO refresh_tokens (user_id, token_hash, expires_at) VALUES ($1, $2, $3)',
+      [seller.user_id, hashToken(refreshToken), refreshExpires],
+    );
+
+    await writeAuditLog(pool, {
+      actorId: seller.user_id,
+      onBehalfOfId: seller.user_id,
+      actorRole: rbacRole,
+      action: 'MANAGER_LOGIN_SUCCESS',
+      targetType: 'USER',
+      targetId: seller.user_id,
+      afterState: { managerMobile: mobile, managerName: seller.manager_name },
+      ipAddress: req.ip ?? null,
+      requestId: req.requestId ?? null,
+    });
+
+    res.status(200).json({
+      accessToken,
+      refreshToken,
+      role: rbacRole,
+      userId: seller.user_id,
+      onBehalfOfId: seller.user_id,
+      verificationState: seller.verification_state,
+    });
+  });
+
+  router.post('/auth/refresh', async (req: Request, res: Response) => {
+    const refreshToken = String(req.body?.refreshToken ?? '').trim();
+    if (!refreshToken) {
+      res.status(401).json({ error: { code: 'UNAUTHORIZED', message: 'Refresh token is required.' } });
+      return;
+    }
+    const tokenRes = await pool.query<{ user_id: string }>(
+      'SELECT user_id FROM refresh_tokens WHERE token_hash = $1 AND revoked_at IS NULL AND expires_at > NOW()',
+      [hashToken(refreshToken)],
+    );
+    const userId = tokenRes.rows[0]?.user_id;
+    if (!userId) {
+      res.status(401).json({ error: { code: 'UNAUTHORIZED', message: 'Invalid or expired refresh token.' } });
+      return;
+    }
+    const userRes = await pool.query<{ role: 'ADMIN' | 'BUYER' | 'SELLER'; account_status: string }>(
+      'SELECT role, account_status FROM users WHERE user_id = $1',
+      [userId],
+    );
+    const user = userRes.rows[0];
+    if (!user || user.account_status !== 'ACTIVE') {
+      res.status(401).json({ error: { code: 'UNAUTHORIZED', message: 'Account is inactive.' } });
+      return;
+    }
+    let rbacRole: RbacRole = user.role === 'ADMIN' ? 'ADMIN' : user.role === 'BUYER' ? 'BUYER' : 'SELLER_OTHER';
+    if (user.role === 'SELLER') {
+      const spRes = await pool.query<{ verification_state: string }>(
+        'SELECT verification_state FROM seller_profiles WHERE seller_id = $1',
+        [userId],
+      );
+      if (spRes.rows[0]?.verification_state === 'APPROVED') {
+        rbacRole = 'SELLER_APPROVED';
+      }
+    }
+    const accessToken = signAccessToken(
+      {
+        sub: userId,
+        role: rbacRole,
+        onBehalfOfId: req.authUser?.onBehalfOfId ?? null,
+        mfaVerified: user.role === 'ADMIN',
+      },
+      jwtSecret,
+    );
+    res.status(200).json({ accessToken });
   });
 
   router.post('/auth/logout', async (req: Request, res: Response) => {

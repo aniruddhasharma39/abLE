@@ -160,7 +160,7 @@ export default function JoinSellerPage() {
     if (!city.trim()) nextErrors.city = t('auth.requiredField');
     if (!state.trim()) nextErrors.state = t('auth.requiredField');
     if (!email.trim() && !mobile.trim()) {
-      nextErrors.contact = 'Provide either an email or mobile number.';
+      nextErrors.contact = t('onboarding.contactRequired');
     }
     if (managedByFlag && (!managerName.trim() || !managerRelation.trim() || !managerMobile.trim())) {
       nextErrors.manager = 'Manager name, relationship, and mobile are required.';
@@ -195,7 +195,7 @@ export default function JoinSellerPage() {
           }),
         });
       } else {
-        const res = await apiFetch<{ accessToken?: string; verificationState?: string }>('/auth/register/seller', {
+        const res = await apiFetch<{ accessToken?: string; refreshToken?: string; verificationState?: string }>('/auth/register/seller', {
           method: 'POST',
           body: JSON.stringify({
             displayName,
@@ -218,6 +218,9 @@ export default function JoinSellerPage() {
         if (res.accessToken) {
           window.localStorage.setItem('divyang_token', res.accessToken);
         }
+        if (res.refreshToken) {
+          window.localStorage.setItem('divyang_refresh_token', res.refreshToken);
+        }
         if (res.verificationState) {
           setVerificationState(res.verificationState);
         }
@@ -235,7 +238,7 @@ export default function JoinSellerPage() {
     <section aria-labelledby="seller-heading">
       <h1 id="seller-heading">{t('onboarding.sellerHeading')}</h1>
       <p>
-        Step {step} of 3 — Status: <strong>{verificationState}</strong>
+        {t('onboarding.stepProgress', { step })} — {t('onboarding.statusLabel')}: <strong>{verificationState}</strong>
       </p>
       {Object.keys(errors).length > 0 && (
         <div ref={errorSummaryRef} tabIndex={-1} className="error-summary" role="alert">
@@ -272,7 +275,7 @@ export default function JoinSellerPage() {
               <input id="seller-state" type="text" value={state} onChange={(e) => setState(e.target.value)} />
             </div>
             <button type="button" onClick={handleStep1Next}>
-              Save & Continue
+              {t('onboarding.saveAndContinue')}
             </button>
           </>
         )}
@@ -327,16 +330,16 @@ export default function JoinSellerPage() {
             )}
             <div className="field" style={{ display: 'flex', gap: '8px' }}>
               <button type="button" onClick={() => setStep(1)}>
-                Back
+                {t('onboarding.back')}
               </button>
-              <button type="submit">{t('onboarding.submitSeller')}</button>
+              <button type="submit">{t('onboarding.submitSellerDraft')}</button>
             </div>
           </>
         )}
 
         {step === 3 && (
           <div>
-            <h2>Draft Summary</h2>
+            <h2>{t('onboarding.draftSummary')}</h2>
             <p>
               <strong>{t('onboarding.displayName')}:</strong> {displayName}
             </p>
@@ -344,13 +347,13 @@ export default function JoinSellerPage() {
               <strong>{t('onboarding.city')}:</strong> {city}, {state}
             </p>
             <p>
-              <strong>Status:</strong> {verificationState}
+              <strong>{t('onboarding.statusLabel')}:</strong> {verificationState}
             </p>
             <div className="field" style={{ display: 'flex', gap: '8px', marginTop: '12px' }}>
               <button type="button" onClick={() => setStep(2)}>
-                Edit Details
+                {t('onboarding.editDetails')}
               </button>
-              <Link to="/seller/verification">Continue to UDID Verification</Link>
+              <Link to="/seller/verification">{t('onboarding.continueToUdid')}</Link>
             </div>
           </div>
         )}
