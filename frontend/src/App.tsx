@@ -2,6 +2,7 @@ import { Suspense, lazy, useEffect, useState } from 'react';
 import { BrowserRouter, Link, Route, Routes } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Disclaimer } from './components/Disclaimer';
+import { RequireCapability } from './components/RequireCapability';
 
 const HomePage = lazy(async () => ({
   default: function HomePage() {
@@ -48,6 +49,8 @@ const HomePage = lazy(async () => ({
 const JoinBuyerPage = lazy(() => import('./pages/JoinBuyerPage'));
 const JoinSellerPage = lazy(() => import('./pages/JoinSellerPage'));
 const LoginPage = lazy(() => import('./pages/LoginPage'));
+const ForgotPasswordPage = lazy(() => import('./pages/ForgotPasswordPage'));
+const ResetPasswordPage = lazy(() => import('./pages/ResetPasswordPage'));
 const ConsentSettingsPage = lazy(() => import('./pages/ConsentSettingsPage'));
 const DevOutboxPage = lazy(() => import('./pages/DevOutboxPage'));
 const SellerVerificationPage = lazy(() => import('./pages/SellerVerificationPage'));
@@ -173,9 +176,33 @@ export function AppShell() {
             <Route path="/join/buyer" element={<JoinBuyerPage />} />
             <Route path="/join/seller" element={<JoinSellerPage />} />
             <Route path="/login" element={<LoginPage />} />
+            <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+            <Route path="/reset-password" element={<ResetPasswordPage />} />
             <Route path="/settings/consent" element={<ConsentSettingsPage />} />
-            <Route path="/seller/verification" element={<SellerVerificationPage />} />
-            <Route path="/admin/verifications" element={<AdminVerificationsPage />} />
+            <Route
+              path="/seller/verification"
+              element={
+                <RequireCapability capability="manage_listing">
+                  <SellerVerificationPage />
+                </RequireCapability>
+              }
+            />
+            <Route
+              path="/admin"
+              element={
+                <RequireCapability capability="approve_reject_seller">
+                  <AdminVerificationsPage />
+                </RequireCapability>
+              }
+            />
+            <Route
+              path="/admin/verifications"
+              element={
+                <RequireCapability capability="approve_reject_seller">
+                  <AdminVerificationsPage />
+                </RequireCapability>
+              }
+            />
             {import.meta.env.DEV && <Route path="/dev/outbox" element={<DevOutboxPage />} />}
             <Route path="/accessibility" element={<AccessibilityPage />} />
             <Route path="/terms" element={<LegalPage kind="terms" />} />

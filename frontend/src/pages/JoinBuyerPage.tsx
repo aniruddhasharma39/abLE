@@ -99,9 +99,11 @@ export default function JoinBuyerPage() {
       });
       if (res.accessToken) {
         window.localStorage.setItem('divyang_token', res.accessToken);
+        setStatusMsg(res.message);
+        navigate('/');
+      } else {
+        setStatusMsg(res.message);
       }
-      setStatusMsg(res.message);
-      navigate('/');
     } catch (err) {
       setErrors({ form: err instanceof Error ? err.message : 'Registration failed' });
       refreshCaptcha();

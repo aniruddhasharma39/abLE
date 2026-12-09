@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { apiFetch } from '../api/client';
 
@@ -9,9 +10,26 @@ interface CaptchaData {
   promptParams: { a: number; b: number };
 }
 
+interface SellerDraftData {
+  step?: number;
+  displayName?: string;
+  dob?: string;
+  gender?: string;
+  city?: string;
+  state?: string;
+  mobile?: string;
+  email?: string;
+  managedByFlag?: boolean;
+  managerName?: string;
+  managerRelation?: string;
+  managerMobile?: string;
+  verificationState?: string;
+}
+
 export default function JoinSellerPage() {
   const { t } = useTranslation();
   const errorSummaryRef = useRef<HTMLDivElement>(null);
+  const [step, setStep] = useState<number>(1);
   const [displayName, setDisplayName] = useState('');
   const [dob, setDob] = useState('');
   const [gender, setGender] = useState('');
@@ -27,6 +45,7 @@ export default function JoinSellerPage() {
   const [consentAccount, setConsentAccount] = useState(false);
   const [captcha, setCaptcha] = useState<CaptchaData | null>(null);
   const [captchaAnswer, setCaptchaAnswer] = useState('');
+  const [verificationState, setVerificationState] = useState<string>('DRAFT');
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [statusMsg, setStatusMsg] = useState('');
 
@@ -36,39 +55,120 @@ export default function JoinSellerPage() {
   };
 
   useEffect(() => {
+    let savedStep = 1;
     const saved = window.localStorage.getItem(DRAFT_KEY);
     if (saved) {
       try {
-        const d = JSON.parse(saved) as Record<string, string>;
+        const d = JSON.parse(saved) as SellerDraftData;
         if (d.displayName) setDisplayName(d.displayName);
         if (d.dob) setDob(d.dob);
+        if (d.gender) setGender(d.gender);
         if (d.city) setCity(d.city);
         if (d.state) setState(d.state);
+        if (d.mobile) setMobile(d.mobile);
+        if (d.email) setEmail(d.email);
+        if (typeof d.managedByFlag === 'boolean') setManagedByFlag(d.managedByFlag);
+        if (d.managerName) setManagerName(d.managerName);
+        if (d.managerRelation) setManagerRelation(d.managerRelation);
+        if (d.managerMobile) setManagerMobile(d.managerMobile);
+        if (d.step && d.step >= 1 && d.step <= 3) {
+          savedStep = d.step;
+          setStep(d.step);
+        }
       } catch {
         // ignore invalid draft
       }
     }
-    refreshCaptcha();
-  }, []);
 
-  // Draft autosave every 30s (IF-UI-10, FR-ONB-03)
+    const token = window.localStorage.getItem('divyang_token');
+    if (token) {
+      void apiFetch<SellerDraftData>('/auth/seller/draft', {
+        headers: { Authorization: `Bearer ${token}` },
+      })
+        .then((d) => {
+          if (d.displayName) setDisplayName(d.displayName);
+          if (d.dob) setDob(d.dob);
+          if (d.gender) setGender(d.gender);
+          if (d.city) setCity(d.city);
+          if (d.state) setState(d.state);
+          if (d.mobile) setMobile(d.mobile);
+          if (d.email) setEmail(d.email);
+          if (typeof d.managedByFlag === 'boolean') setManagedByFlag(d.managedByFlag);
+          if (d.managerName) setManagerName(d.managerName);
+          if (d.managerRelation) setManagerRelation(d.managerRelation);
+          if (d.managerMobile) setManagerMobile(d.managerMobile);
+          if (d.verificationState) setVerificationState(d.verificationState);
+          if (savedStep < 3) setStep(3);
+          setStatusMsg(t('onboarding.draftSaved'));
+        })
+        .catch(() => {});
+    }
+
+    refreshCaptcha();
+  }, [t]);
+
+  // Immediate draft persistence on field/step changes
+  useEffect(() => {
+    const payload: SellerDraftData = {
+      step,
+      displayName,
+      dob,
+      gender,
+      city,
+      state,
+      mobile,
+      email,
+      managedByFlag,
+      managerName,
+      managerRelation,
+      managerMobile,
+    };
+    window.localStorage.setItem(DRAFT_KEY, JSON.stringify(payload));
+  }, [step, displayName, dob, gender, city, state, mobile, email, managedByFlag, managerName, managerRelation, managerMobile]);
+
+  // Draft autosave indicator every 30s (IF-UI-10, FR-ONB-03)
   useEffect(() => {
     const timer = window.setInterval(() => {
-      window.localStorage.setItem(DRAFT_KEY, JSON.stringify({ displayName, dob, city, state }));
       setStatusMsg(t('onboarding.draftSaved'));
     }, 30_000);
     return () => window.clearInterval(timer);
-  }, [displayName, dob, city, state, t]);
+  }, [t]);
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleStep1Next = () => {
     const nextErrors: Record<string, string> = {};
     if (!displayName.trim()) nextErrors.displayName = t('auth.requiredField');
     if (!dob) nextErrors.dob = t('auth.requiredField');
     if (!city.trim()) nextErrors.city = t('auth.requiredField');
     if (!state.trim()) nextErrors.state = t('auth.requiredField');
-    if (!consentAccount) nextErrors.consentAccount = t('auth.requiredField');
-    if (!captchaAnswer.trim()) nextErrors.captchaAnswer = t('auth.requiredField');
+
+    if (Object.keys(nextErrors).length > 0) {
+      setErrors(nextErrors);
+      setTimeout(() => errorSummaryRef.current?.focus(), 0);
+      return;
+    }
+    setErrors({});
+    setStep(2);
+    setStatusMsg(t('onboarding.draftSaved'));
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const token = window.localStorage.getItem('divyang_token');
+    const nextErrors: Record<string, string> = {};
+    if (!displayName.trim()) nextErrors.displayName = t('auth.requiredField');
+    if (!dob) nextErrors.dob = t('auth.requiredField');
+    if (!city.trim()) nextErrors.city = t('auth.requiredField');
+    if (!state.trim()) nextErrors.state = t('auth.requiredField');
+    if (!email.trim() && !mobile.trim()) {
+      nextErrors.contact = 'Provide either an email or mobile number.';
+    }
+    if (managedByFlag && (!managerName.trim() || !managerRelation.trim() || !managerMobile.trim())) {
+      nextErrors.manager = 'Manager name, relationship, and mobile are required.';
+    }
+    if (!token) {
+      if (!consentAccount) nextErrors.consentAccount = t('auth.requiredField');
+      if (!captchaAnswer.trim()) nextErrors.captchaAnswer = t('auth.requiredField');
+    }
 
     if (Object.keys(nextErrors).length > 0) {
       setErrors(nextErrors);
@@ -78,27 +178,51 @@ export default function JoinSellerPage() {
 
     setErrors({});
     try {
-      await apiFetch('/auth/register/seller', {
-        method: 'POST',
-        body: JSON.stringify({
-          displayName,
-          dob,
-          gender: gender || undefined,
-          city,
-          state,
-          mobile: mobile || undefined,
-          email: email || undefined,
-          password: password || undefined,
-          managedByFlag,
-          managerName: managedByFlag ? managerName : undefined,
-          managerRelation: managedByFlag ? managerRelation : undefined,
-          managerMobile: managedByFlag ? managerMobile : undefined,
-          captchaId: captcha?.challengeId ?? '',
-          captchaAnswer,
-          consent: { account: true, verification: true, notifications: true },
-        }),
-      });
-      window.localStorage.removeItem(DRAFT_KEY);
+      if (token) {
+        await apiFetch('/auth/seller/draft', {
+          method: 'PUT',
+          headers: { Authorization: `Bearer ${token}` },
+          body: JSON.stringify({
+            displayName,
+            dob,
+            gender: gender || undefined,
+            city,
+            state,
+            managedByFlag,
+            managerName: managedByFlag ? managerName : undefined,
+            managerRelation: managedByFlag ? managerRelation : undefined,
+            managerMobile: managedByFlag ? managerMobile : undefined,
+          }),
+        });
+      } else {
+        const res = await apiFetch<{ accessToken?: string; verificationState?: string }>('/auth/register/seller', {
+          method: 'POST',
+          body: JSON.stringify({
+            displayName,
+            dob,
+            gender: gender || undefined,
+            city,
+            state,
+            mobile: mobile || undefined,
+            email: email || undefined,
+            password: password || undefined,
+            managedByFlag,
+            managerName: managedByFlag ? managerName : undefined,
+            managerRelation: managedByFlag ? managerRelation : undefined,
+            managerMobile: managedByFlag ? managerMobile : undefined,
+            captchaId: captcha?.challengeId ?? '',
+            captchaAnswer,
+            consent: { account: true, verification: true, notifications: true },
+          }),
+        });
+        if (res.accessToken) {
+          window.localStorage.setItem('divyang_token', res.accessToken);
+        }
+        if (res.verificationState) {
+          setVerificationState(res.verificationState);
+        }
+      }
+      setStep(3);
       setStatusMsg(t('onboarding.draftSaved'));
     } catch (err) {
       setErrors({ form: err instanceof Error ? err.message : 'Registration failed' });
@@ -110,6 +234,9 @@ export default function JoinSellerPage() {
   return (
     <section aria-labelledby="seller-heading">
       <h1 id="seller-heading">{t('onboarding.sellerHeading')}</h1>
+      <p>
+        Step {step} of 3 — Status: <strong>{verificationState}</strong>
+      </p>
       {Object.keys(errors).length > 0 && (
         <div ref={errorSummaryRef} tabIndex={-1} className="error-summary" role="alert">
           <h2>{t('auth.errorSummaryHeading')}</h2>
@@ -122,72 +249,111 @@ export default function JoinSellerPage() {
       )}
       {statusMsg && <p role="status">{statusMsg}</p>}
       <form className="form-card" onSubmit={handleSubmit} noValidate>
-        <div className="field">
-          <label htmlFor="seller-name">{t('onboarding.displayName')}</label>
-          <input id="seller-name" type="text" value={displayName} onChange={(e) => setDisplayName(e.target.value)} aria-describedby={errors.displayName ? 'seller-name-err' : undefined} />
-          {errors.displayName && <span id="seller-name-err" className="field-error">{errors.displayName}</span>}
-        </div>
-        <div className="field">
-          <label htmlFor="seller-dob">{t('onboarding.dob')}</label>
-          <input id="seller-dob" type="date" value={dob} onChange={(e) => setDob(e.target.value)} />
-        </div>
-        <div className="field">
-          <label htmlFor="seller-gender">{t('onboarding.gender')}</label>
-          <input id="seller-gender" type="text" value={gender} onChange={(e) => setGender(e.target.value)} />
-        </div>
-        <div className="field">
-          <label htmlFor="seller-city">{t('onboarding.city')}</label>
-          <input id="seller-city" type="text" value={city} onChange={(e) => setCity(e.target.value)} />
-        </div>
-        <div className="field">
-          <label htmlFor="seller-state">{t('onboarding.state')}</label>
-          <input id="seller-state" type="text" value={state} onChange={(e) => setState(e.target.value)} />
-        </div>
-        <div className="field">
-          <label htmlFor="seller-mobile">{t('onboarding.mobile')}</label>
-          <input id="seller-mobile" type="tel" value={mobile} onChange={(e) => setMobile(e.target.value)} />
-        </div>
-        <div className="field">
-          <label htmlFor="seller-email">{t('auth.email')}</label>
-          <input id="seller-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
-        </div>
-        <div className="field">
-          <label htmlFor="seller-password">{t('auth.password')}</label>
-          <input id="seller-password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} />
-        </div>
-        <div className="checkbox-field">
-          <input id="seller-managed" type="checkbox" checked={managedByFlag} onChange={(e) => setManagedByFlag(e.target.checked)} />
-          <label htmlFor="seller-managed">{t('onboarding.managedBy')}</label>
-        </div>
-        {managedByFlag && (
+        {step === 1 && (
           <>
             <div className="field">
-              <label htmlFor="mgr-name">{t('onboarding.managerName')}</label>
-              <input id="mgr-name" type="text" value={managerName} onChange={(e) => setManagerName(e.target.value)} />
+              <label htmlFor="seller-name">{t('onboarding.displayName')}</label>
+              <input id="seller-name" type="text" value={displayName} onChange={(e) => setDisplayName(e.target.value)} />
             </div>
             <div className="field">
-              <label htmlFor="mgr-rel">{t('onboarding.managerRelation')}</label>
-              <input id="mgr-rel" type="text" value={managerRelation} onChange={(e) => setManagerRelation(e.target.value)} />
+              <label htmlFor="seller-dob">{t('onboarding.dob')}</label>
+              <input id="seller-dob" type="date" value={dob} onChange={(e) => setDob(e.target.value)} />
             </div>
             <div className="field">
-              <label htmlFor="mgr-mob">{t('onboarding.managerMobile')}</label>
-              <input id="mgr-mob" type="tel" value={managerMobile} onChange={(e) => setManagerMobile(e.target.value)} />
+              <label htmlFor="seller-gender">{t('onboarding.gender')}</label>
+              <input id="seller-gender" type="text" value={gender} onChange={(e) => setGender(e.target.value)} />
+            </div>
+            <div className="field">
+              <label htmlFor="seller-city">{t('onboarding.city')}</label>
+              <input id="seller-city" type="text" value={city} onChange={(e) => setCity(e.target.value)} />
+            </div>
+            <div className="field">
+              <label htmlFor="seller-state">{t('onboarding.state')}</label>
+              <input id="seller-state" type="text" value={state} onChange={(e) => setState(e.target.value)} />
+            </div>
+            <button type="button" onClick={handleStep1Next}>
+              Save & Continue
+            </button>
+          </>
+        )}
+
+        {step === 2 && (
+          <>
+            <div className="field">
+              <label htmlFor="seller-email">{t('auth.email')}</label>
+              <input id="seller-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
+            </div>
+            <div className="field">
+              <label htmlFor="seller-mobile">{t('onboarding.mobile')}</label>
+              <input id="seller-mobile" type="tel" value={mobile} onChange={(e) => setMobile(e.target.value)} />
+            </div>
+            <div className="field">
+              <label htmlFor="seller-password">{t('auth.password')}</label>
+              <input id="seller-password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} />
+            </div>
+            <div className="checkbox-field">
+              <input id="seller-managed" type="checkbox" checked={managedByFlag} onChange={(e) => setManagedByFlag(e.target.checked)} />
+              <label htmlFor="seller-managed">{t('onboarding.managedBy')}</label>
+            </div>
+            {managedByFlag && (
+              <>
+                <div className="field">
+                  <label htmlFor="mgr-name">{t('onboarding.managerName')}</label>
+                  <input id="mgr-name" type="text" value={managerName} onChange={(e) => setManagerName(e.target.value)} />
+                </div>
+                <div className="field">
+                  <label htmlFor="mgr-rel">{t('onboarding.managerRelation')}</label>
+                  <input id="mgr-rel" type="text" value={managerRelation} onChange={(e) => setManagerRelation(e.target.value)} />
+                </div>
+                <div className="field">
+                  <label htmlFor="mgr-mob">{t('onboarding.managerMobile')}</label>
+                  <input id="mgr-mob" type="tel" value={managerMobile} onChange={(e) => setManagerMobile(e.target.value)} />
+                </div>
+              </>
+            )}
+            {!window.localStorage.getItem('divyang_token') && captcha && (
+              <>
+                <div className="field">
+                  <label htmlFor="seller-captcha">
+                    {t('auth.captchaLabel', { a: captcha.promptParams.a, b: captcha.promptParams.b })}
+                  </label>
+                  <input id="seller-captcha" type="text" value={captchaAnswer} onChange={(e) => setCaptchaAnswer(e.target.value)} />
+                </div>
+                <div className="checkbox-field">
+                  <input id="seller-consent" type="checkbox" checked={consentAccount} onChange={(e) => setConsentAccount(e.target.checked)} />
+                  <label htmlFor="seller-consent">{t('onboarding.consentAccount')}</label>
+                </div>
+              </>
+            )}
+            <div className="field" style={{ display: 'flex', gap: '8px' }}>
+              <button type="button" onClick={() => setStep(1)}>
+                Back
+              </button>
+              <button type="submit">{t('onboarding.submitSeller')}</button>
             </div>
           </>
         )}
-        {captcha && (
-          <div className="field">
-            <label htmlFor="seller-captcha">
-              {t('auth.captchaLabel', { a: captcha.promptParams.a, b: captcha.promptParams.b })}
-            </label>
-            <input id="seller-captcha" type="text" value={captchaAnswer} onChange={(e) => setCaptchaAnswer(e.target.value)} />
+
+        {step === 3 && (
+          <div>
+            <h2>Draft Summary</h2>
+            <p>
+              <strong>{t('onboarding.displayName')}:</strong> {displayName}
+            </p>
+            <p>
+              <strong>{t('onboarding.city')}:</strong> {city}, {state}
+            </p>
+            <p>
+              <strong>Status:</strong> {verificationState}
+            </p>
+            <div className="field" style={{ display: 'flex', gap: '8px', marginTop: '12px' }}>
+              <button type="button" onClick={() => setStep(2)}>
+                Edit Details
+              </button>
+              <Link to="/seller/verification">Continue to UDID Verification</Link>
+            </div>
           </div>
         )}
-        <div className="checkbox-field">
-          <input id="seller-consent" type="checkbox" checked={consentAccount} onChange={(e) => setConsentAccount(e.target.checked)} />
-          <label htmlFor="seller-consent">{t('onboarding.consentAccount')}</label>
-        </div>
-        <button type="submit">{t('onboarding.submitSellerDraft')}</button>
       </form>
     </section>
   );

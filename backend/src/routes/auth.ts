@@ -13,7 +13,7 @@ import { verifyTotpCode } from '../auth/mfa.js';
 import type { CaptchaProvider } from '../auth/captcha.js';
 import type { NotificationProvider } from '../notifications/provider.js';
 import { writeAuditLog } from '../audit/logger.js';
-import type { RbacRole } from '../rbac/matrix.js';
+import { authorize, type Capability, type RbacRole } from '../rbac/matrix.js';
 
 const NOTICE_VERSION = '2026-12-01';
 
@@ -67,17 +67,23 @@ export interface AuthRouterDeps {
 
 async function checkRateLimit(pool: Pool, accountKey: string, ip: string): Promise<number | null> {
   const oneHourAgo = new Date(Date.now() - 3600_000);
-  const acctRes = await pool.query<{ count: string }>(
-    'SELECT COUNT(*)::text AS count FROM login_attempts WHERE account_key = $1 AND succeeded = FALSE AND attempted_at > $2',
+  const acctRes = await pool.query<{ count: string; oldest: Date | null }>(
+    'SELECT COUNT(*)::text AS count, MIN(attempted_at) AS oldest FROM login_attempts WHERE account_key = $1 AND succeeded = FALSE AND attempted_at > $2',
     [accountKey, oneHourAgo],
   );
-  if (Number(acctRes.rows[0]?.count ?? 0) >= 10) return 3600;
+  if (Number(acctRes.rows[0]?.count ?? 0) >= 10) {
+    const oldest = acctRes.rows[0]?.oldest;
+    return oldest ? Math.max(1, Math.ceil((oldest.getTime() + 3600_000 - Date.now()) / 1000)) : 3600;
+  }
 
-  const ipRes = await pool.query<{ count: string }>(
-    'SELECT COUNT(*)::text AS count FROM login_attempts WHERE ip_address = $1 AND succeeded = FALSE AND attempted_at > $2',
+  const ipRes = await pool.query<{ count: string; oldest: Date | null }>(
+    'SELECT COUNT(*)::text AS count, MIN(attempted_at) AS oldest FROM login_attempts WHERE ip_address = $1 AND succeeded = FALSE AND attempted_at > $2',
     [ip, oneHourAgo],
   );
-  if (Number(ipRes.rows[0]?.count ?? 0) >= 30) return 3600;
+  if (Number(ipRes.rows[0]?.count ?? 0) >= 30) {
+    const oldest = ipRes.rows[0]?.oldest;
+    return oldest ? Math.max(1, Math.ceil((oldest.getTime() + 3600_000 - Date.now()) / 1000)) : 3600;
+  }
   return null;
 }
 
@@ -104,16 +110,26 @@ async function verifyAndConsumeOtp(
   const check = evaluateOtpAttempt(challenge, code);
   if (!check.ok) {
     if (check.reason === 'INVALID' || check.reason === 'LOCKED') {
+      const nextLockUntil = check.lockUntil ?? challenge.locked_until ?? null;
       await pool.query(
-        'UPDATE otp_challenges SET attempts = attempts + 1, locked_until = $1 WHERE challenge_id = $2',
-        [check.lockUntil ?? null, challenge.challenge_id],
+        'UPDATE otp_challenges SET attempts = attempts + 1, locked_until = COALESCE($1, locked_until) WHERE challenge_id = $2',
+        [nextLockUntil, challenge.challenge_id],
       );
+      if (check.reason === 'LOCKED' && nextLockUntil) {
+        const minsLeft = Math.max(1, Math.ceil((nextLockUntil.getTime() - Date.now()) / 60_000));
+        return {
+          ok: false,
+          status: 429,
+          code: 'OTP_LOCKED',
+          message: `Too many incorrect OTP attempts. Please try again in ${minsLeft} minute${minsLeft === 1 ? '' : 's'}.`,
+        };
+      }
     }
     return {
       ok: false,
-      status: check.reason === 'LOCKED' ? 429 : 400,
+      status: 400,
       code: `OTP_${check.reason}`,
-      message: 'OTP verification failed. Please request a new code.',
+      message: check.reason === 'INVALID' ? 'Invalid OTP. Please try again.' : 'OTP verification failed. Please request a new code.',
     };
   }
   await pool.query('UPDATE otp_challenges SET consumed_at = NOW() WHERE challenge_id = $1', [
@@ -331,7 +347,120 @@ export function createAuthRouter(deps: AuthRouterDeps): Router {
       requestId: req.requestId ?? null,
     });
 
-    res.status(201).json({ userId, role: 'SELLER', verificationState: 'DRAFT' });
+    const accessToken = signAccessToken(
+      { sub: userId, role: 'SELLER_OTHER', mfaVerified: false },
+      jwtSecret,
+    );
+    const refreshToken = generateRefreshToken();
+    const refreshExpires = new Date(Date.now() + REFRESH_TOKEN_TTL_DAYS * 86400_000);
+    await pool.query(
+      'INSERT INTO refresh_tokens (user_id, token_hash, expires_at) VALUES ($1, $2, $3)',
+      [userId, hashToken(refreshToken), refreshExpires],
+    );
+
+    res.status(201).json({
+      userId,
+      role: 'SELLER',
+      verificationState: 'DRAFT',
+      accessToken,
+      refreshToken,
+    });
+  });
+
+  router.get('/auth/seller/draft', async (req: Request, res: Response) => {
+    if (!req.authUser) {
+      res.status(401).json({ error: { code: 'UNAUTHORIZED', message: 'Please log in to view your draft.' } });
+      return;
+    }
+    const result = await pool.query<{
+      display_name: string;
+      dob: Date | string | null;
+      gender: string | null;
+      city: string | null;
+      state: string | null;
+      mobile: string | null;
+      email: string | null;
+      managed_by_flag: boolean;
+      manager_name: string | null;
+      manager_relation: string | null;
+      manager_mobile: string | null;
+      verification_state: string;
+    }>(
+      `SELECT u.display_name, u.dob, u.gender, COALESCE(sp.city, u.city) AS city, COALESCE(sp.state, u.state) AS state,
+              u.mobile, u.email, sp.managed_by_flag, sp.manager_name, sp.manager_relation, sp.manager_mobile, sp.verification_state
+       FROM users u
+       JOIN seller_profiles sp ON sp.seller_id = u.user_id
+       WHERE u.user_id = $1`,
+      [req.authUser.userId],
+    );
+    const row = result.rows[0];
+    if (!row) {
+      res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Seller profile not found.' } });
+      return;
+    }
+    const dobStr = row.dob instanceof Date ? row.dob.toISOString().slice(0, 10) : row.dob ? String(row.dob).slice(0, 10) : '';
+    res.status(200).json({
+      displayName: row.display_name,
+      dob: dobStr,
+      gender: row.gender ?? '',
+      city: row.city ?? '',
+      state: row.state ?? '',
+      mobile: row.mobile ?? '',
+      email: row.email ?? '',
+      managedByFlag: row.managed_by_flag,
+      managerName: row.manager_name ?? '',
+      managerRelation: row.manager_relation ?? '',
+      managerMobile: row.manager_mobile ?? '',
+      verificationState: row.verification_state,
+    });
+  });
+
+  router.put('/auth/seller/draft', async (req: Request, res: Response) => {
+    if (!req.authUser) {
+      res.status(401).json({ error: { code: 'UNAUTHORIZED', message: 'Please log in to update your draft.' } });
+      return;
+    }
+    const parsed = sellerRegisterSchema
+      .omit({ captchaId: true, captchaAnswer: true, consent: true, password: true })
+      .partial()
+      .safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: { code: 'VALIDATION_ERROR', message: 'Please check your seller draft details.' } });
+      return;
+    }
+    const data = parsed.data;
+    await pool.query(
+      `UPDATE users
+       SET display_name = COALESCE($1, display_name),
+           dob = COALESCE($2, dob),
+           gender = COALESCE($3, gender),
+           city = COALESCE($4, city),
+           state = COALESCE($5, state),
+           updated_at = NOW()
+       WHERE user_id = $6`,
+      [data.displayName ?? null, data.dob ?? null, data.gender ?? null, data.city ?? null, data.state ?? null, req.authUser.userId],
+    );
+    await pool.query(
+      `UPDATE seller_profiles
+       SET city = COALESCE($1, city),
+           state = COALESCE($2, state),
+           managed_by_flag = COALESCE($3, managed_by_flag),
+           manager_name = COALESCE($4, manager_name),
+           manager_relation = COALESCE($5, manager_relation),
+           manager_mobile = COALESCE($6, manager_mobile),
+           updated_at = NOW()
+       WHERE seller_id = $7`,
+      [
+        data.city ?? null,
+        data.state ?? null,
+        data.managedByFlag ?? null,
+        data.managerName ?? null,
+        data.managerRelation ?? null,
+        data.managerMobile ?? null,
+        req.authUser.userId,
+      ],
+    );
+    res.status(200).json({ verificationState: 'DRAFT', message: 'Seller draft updated.' });
   });
 
   router.post('/auth/otp/request', async (req: Request, res: Response) => {
@@ -340,6 +469,33 @@ export function createAuthRouter(deps: AuthRouterDeps): Router {
       res.status(400).json({ error: { code: 'VALIDATION_ERROR', message: 'Mobile or email is required.' } });
       return;
     }
+
+    const lockRes = await pool.query<{ locked_until: Date | null }>(
+      'SELECT locked_until FROM otp_challenges WHERE target = $1 AND locked_until > NOW() ORDER BY created_at DESC LIMIT 1',
+      [target],
+    );
+    const activeLock = lockRes.rows[0]?.locked_until;
+    if (activeLock) {
+      const minsLeft = Math.max(1, Math.ceil((activeLock.getTime() - Date.now()) / 60_000));
+      res.status(429).json({
+        error: {
+          code: 'OTP_LOCKED',
+          message: `Too many incorrect OTP attempts. Please try again in ${minsLeft} minute${minsLeft === 1 ? '' : 's'}.`,
+        },
+      });
+      return;
+    }
+
+    const genericMsg = 'If this contact can be used, you will receive a verification code.';
+    const existing = await pool.query(
+      'SELECT 1 FROM users WHERE LOWER(email) = LOWER($1) OR mobile = $1',
+      [target],
+    );
+    if (existing.rows.length > 0) {
+      res.status(200).json({ message: genericMsg });
+      return;
+    }
+
     const code = generateOtpCode();
     const expiresAt = new Date(Date.now() + OTP_EXPIRY_MINUTES * 60_000);
     await pool.query(
@@ -351,7 +507,7 @@ export function createAuthRouter(deps: AuthRouterDeps): Router {
     } else {
       await notifications.sendSms(target, `Your Divyang Marketplace OTP is ${code}. Valid for 5 minutes.`);
     }
-    res.status(200).json({ message: 'OTP sent if the contact channel is valid.' });
+    res.status(200).json({ message: genericMsg });
   });
 
   router.post('/auth/otp/verify', async (req: Request, res: Response) => {
@@ -373,9 +529,13 @@ export function createAuthRouter(deps: AuthRouterDeps): Router {
 
     const retryAfter = await checkRateLimit(pool, email, ip);
     if (retryAfter !== null) {
+      const mins = Math.max(1, Math.ceil(retryAfter / 60));
       res.setHeader('Retry-After', String(retryAfter));
       res.status(429).json({
-        error: { code: 'RATE_LIMITED', message: 'Too many failed login attempts. Please try again later.' },
+        error: {
+          code: 'RATE_LIMITED',
+          message: `Too many failed login attempts. Please try again in ${mins} minute${mins === 1 ? '' : 's'}.`,
+        },
       });
       return;
     }
@@ -423,12 +583,14 @@ export function createAuthRouter(deps: AuthRouterDeps): Router {
     }
 
     let rbacRole: RbacRole = user.role === 'ADMIN' ? 'ADMIN' : user.role === 'BUYER' ? 'BUYER' : 'SELLER_OTHER';
+    let verificationState: string | undefined;
     if (user.role === 'SELLER') {
       const spRes = await pool.query<{ verification_state: string }>(
         'SELECT verification_state FROM seller_profiles WHERE seller_id = $1',
         [user.user_id],
       );
-      if (spRes.rows[0]?.verification_state === 'APPROVED') {
+      verificationState = spRes.rows[0]?.verification_state;
+      if (verificationState === 'APPROVED') {
         rbacRole = 'SELLER_APPROVED';
       }
     }
@@ -454,7 +616,13 @@ export function createAuthRouter(deps: AuthRouterDeps): Router {
       requestId: req.requestId ?? null,
     });
 
-    res.status(200).json({ accessToken, refreshToken, role: rbacRole, userId: user.user_id });
+    res.status(200).json({
+      accessToken,
+      refreshToken,
+      role: rbacRole,
+      userId: user.user_id,
+      verificationState,
+    });
   });
 
   router.post('/auth/logout', async (req: Request, res: Response) => {
@@ -508,6 +676,145 @@ export function createAuthRouter(deps: AuthRouterDeps): Router {
       requestId: req.requestId ?? null,
     });
     res.json({ message: 'Consent withdrawn.' });
+  });
+
+  router.get('/auth/authorize', async (req: Request, res: Response) => {
+    const capability = String(req.query.capability ?? '') as Capability;
+    const role: RbacRole = req.authUser?.role ?? 'GUEST';
+    const isSellerSelf = role === 'SELLER_APPROVED' || role === 'SELLER_OTHER';
+    const allowed = authorize(role, capability, {
+      isOwner: isSellerSelf,
+      isDraftOnly: role === 'SELLER_OTHER',
+    });
+    if (!allowed) {
+      await writeAuditLog(pool, {
+        actorId: req.authUser?.userId ?? null,
+        onBehalfOfId: req.authUser?.onBehalfOfId ?? null,
+        actorRole: role,
+        action: `RBAC_DENIED:${capability}`,
+        targetType: 'PAGE',
+        targetId: String(req.query.path ?? req.path),
+        ipAddress: req.ip ?? null,
+        requestId: req.requestId ?? null,
+        userAgent: req.header('user-agent') ?? null,
+      }).catch(() => {});
+      res.status(403).json({
+        error: {
+          code: 'FORBIDDEN',
+          message: 'You do not have permission to access this page.',
+        },
+      });
+      return;
+    }
+    res.status(200).json({ allowed: true, role });
+  });
+
+  router.post('/auth/password-reset/request', async (req: Request, res: Response) => {
+    const email = String(req.body?.email ?? '').trim().toLowerCase();
+    if (!email) {
+      res.status(400).json({ error: { code: 'VALIDATION_ERROR', message: 'Email is required.' } });
+      return;
+    }
+    const userRes = await pool.query<{ user_id: string }>(
+      'SELECT user_id FROM users WHERE LOWER(email) = $1 AND account_status = $2',
+      [email, 'ACTIVE'],
+    );
+    const user = userRes.rows[0];
+    if (user) {
+      const rawToken = generateRefreshToken();
+      const expiresAt = new Date(Date.now() + 3600_000);
+      await pool.query(
+        'INSERT INTO password_resets (user_id, token_hash, expires_at) VALUES ($1, $2, $3)',
+        [user.user_id, hashToken(rawToken), expiresAt],
+      );
+      const origin = req.header('origin') ?? 'http://localhost:5173';
+      const resetLink = `${origin}/reset-password?token=${encodeURIComponent(rawToken)}`;
+      await notifications.sendEmail(
+        email,
+        'Reset your Divyang Marketplace password',
+        `Open this single-use link within 1 hour to reset your password: ${resetLink}`,
+      );
+      await writeAuditLog(pool, {
+        actorId: user.user_id,
+        actorRole: 'GUEST',
+        action: 'PASSWORD_RESET_REQUESTED',
+        targetType: 'USER',
+        targetId: user.user_id,
+        ipAddress: req.ip ?? null,
+        requestId: req.requestId ?? null,
+      });
+    }
+    res.status(200).json({
+      message: 'If an account exists for that email, a password reset link has been sent.',
+    });
+  });
+
+  router.get('/auth/password-reset/validate', async (req: Request, res: Response) => {
+    const token = String(req.query.token ?? '').trim();
+    if (!token) {
+      res.status(400).json({ error: { code: 'RESET_TOKEN_INVALID', message: 'This password reset link is invalid.' } });
+      return;
+    }
+    const row = await pool.query(
+      'SELECT reset_id FROM password_resets WHERE token_hash = $1 AND used_at IS NULL AND expires_at > NOW()',
+      [hashToken(token)],
+    );
+    if (row.rows.length === 0) {
+      res.status(400).json({
+        error: {
+          code: 'RESET_TOKEN_INVALID',
+          message: 'This password reset link has expired or has already been used.',
+        },
+      });
+      return;
+    }
+    res.status(200).json({ valid: true });
+  });
+
+  router.post('/auth/password-reset/confirm', async (req: Request, res: Response) => {
+    const token = String(req.body?.token ?? '').trim();
+    const newPassword = String(req.body?.newPassword ?? '');
+    if (!token || !newPassword) {
+      res.status(400).json({ error: { code: 'VALIDATION_ERROR', message: 'Reset token and new password are required.' } });
+      return;
+    }
+    const strength = validatePasswordStrength(newPassword);
+    if (!strength.valid) {
+      res.status(400).json({ error: { code: 'WEAK_PASSWORD', message: strength.reason } });
+      return;
+    }
+    const usedRes = await pool.query<{ user_id: string }>(
+      `UPDATE password_resets
+       SET used_at = NOW()
+       WHERE token_hash = $1 AND used_at IS NULL AND expires_at > NOW()
+       RETURNING user_id`,
+      [hashToken(token)],
+    );
+    const userId = usedRes.rows[0]?.user_id;
+    if (!userId) {
+      res.status(400).json({
+        error: {
+          code: 'RESET_TOKEN_INVALID',
+          message: 'This password reset link has expired or has already been used.',
+        },
+      });
+      return;
+    }
+    const passwordHash = await hashPassword(newPassword);
+    await pool.query('UPDATE users SET password_hash = $1, updated_at = NOW() WHERE user_id = $2', [
+      passwordHash,
+      userId,
+    ]);
+    await writeAuditLog(pool, {
+      actorId: userId,
+      actorRole: 'GUEST',
+      action: 'PASSWORD_RESET_COMPLETED',
+      targetType: 'USER',
+      targetId: userId,
+      ipAddress: req.ip ?? null,
+      requestId: req.requestId ?? null,
+    });
+    res.status(200).json({ message: 'Password updated successfully. You can now log in.' });
   });
 
   if (nodeEnv !== 'production') {

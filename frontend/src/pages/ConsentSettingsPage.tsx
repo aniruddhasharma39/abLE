@@ -14,6 +14,7 @@ export default function ConsentSettingsPage() {
   const { t } = useTranslation();
   const [consents, setConsents] = useState<ConsentItem[]>([]);
   const [error, setError] = useState('');
+  const [statusMsg, setStatusMsg] = useState('');
 
   const token = typeof window !== 'undefined' ? window.localStorage.getItem('divyang_token') : null;
 
@@ -39,12 +40,14 @@ export default function ConsentSettingsPage() {
     setConsents((prev) =>
       prev.map((c) => (c.purpose === purpose ? { ...c, withdrawn_at: new Date().toISOString() } : c)),
     );
+    setStatusMsg(t('consent.withdrawn'));
   };
 
   return (
     <section aria-labelledby="consent-heading">
       <h1 id="consent-heading">{t('consent.heading')}</h1>
       {error && <p role="alert">{error}</p>}
+      {statusMsg && <p role="status">{statusMsg}</p>}
       <div className="card-grid">
         {consents.map((c) => (
           <div key={c.consent_id} className="card">

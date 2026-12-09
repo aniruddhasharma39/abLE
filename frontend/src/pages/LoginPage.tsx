@@ -1,9 +1,11 @@
 import { useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { apiFetch } from '../api/client';
 
 export default function LoginPage() {
   const { t } = useTranslation();
+  const navigate = useNavigate();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [totpCode, setTotpCode] = useState('');
@@ -14,7 +16,12 @@ export default function LoginPage() {
     e.preventDefault();
     setMessage('');
     try {
-      const res = await apiFetch<{ accessToken?: string; mfaRequired?: boolean }>('/auth/login', {
+      const res = await apiFetch<{
+        accessToken?: string;
+        mfaRequired?: boolean;
+        role?: string;
+        verificationState?: string;
+      }>('/auth/login', {
         method: 'POST',
         body: JSON.stringify({
           email,
@@ -29,6 +36,11 @@ export default function LoginPage() {
       if (res.accessToken) {
         window.localStorage.setItem('divyang_token', res.accessToken);
         setMessage(t('auth.loginSuccess'));
+        if (res.role === 'SELLER_OTHER' && res.verificationState === 'DRAFT') {
+          navigate('/join/seller');
+        } else if (res.role === 'ADMIN') {
+          navigate('/admin/verifications');
+        }
       }
     } catch (err) {
       setMessage(err instanceof Error ? err.message : 'Login failed');
@@ -79,6 +91,11 @@ export default function LoginPage() {
           </div>
         )}
         <button type="submit">{t('auth.submitLogin')}</button>
+        {!mfaStep && (
+          <p style={{ marginTop: '12px' }}>
+            <Link to="/forgot-password">Forgot Password?</Link>
+          </p>
+        )}
       </form>
     </section>
   );
