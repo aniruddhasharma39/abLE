@@ -94,7 +94,7 @@ export default function JoinBuyerPage() {
           </ul>
         </div>
       )}
-      {statusMsg && <p role="status">{statusMsg}</p>}
+      {statusMsg && <div className="status-banner" role="status">{statusMsg}</div>}
       <form className="form-card" onSubmit={handleSubmit} noValidate>
         <div className="field">
           <label htmlFor="buyer-name">{t('onboarding.displayName')}</label>

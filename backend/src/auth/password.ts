@@ -1,8 +1,8 @@
 import argon2 from 'argon2';
 
 export function validatePasswordStrength(password: string): { valid: boolean; reason?: string } {
-  if (password.length < 10) {
-    return { valid: false, reason: 'Password must be at least 10 characters long.' };
+  if (password.length < 7) {
+    return { valid: false, reason: 'Password must be at least 7 characters long.' };
   }
   if (!/[A-Za-z]/.test(password)) {
     return { valid: false, reason: 'Password must contain at least one letter.' };

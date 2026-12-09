@@ -12,14 +12,10 @@ export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> 
   if (!res.ok) {
     let message = `Request failed with status ${res.status}`;
     try {
-      const data = (await res.json()) as { error?: { message?: string }; message?: string };
-      if (data?.error?.message) {
-        message = data.error.message;
-      } else if (data?.message) {
-        message = data.message;
-      }
+      const body = (await res.json()) as { error?: { message?: string }; message?: string };
+      message = body.error?.message ?? body.message ?? message;
     } catch {
-      // ignore non-JSON error responses
+      // ignore non-JSON error body
     }
     throw new Error(message);
   }

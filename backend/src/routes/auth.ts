@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import { Router, type Request, type Response } from 'express';
 import type { Pool } from 'pg';
 import { z } from 'zod';
@@ -130,11 +131,12 @@ export function createAuthRouter(deps: AuthRouterDeps): Router {
       return;
     }
 
-    const userRes = await pool.query<{ user_id: string }>(
-      `INSERT INTO users (role, email, mobile, password_hash, display_name, buyer_type, org_name, gstin, city, state, consent_version, consent_at)
-       VALUES ('BUYER', $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, NOW())
-       RETURNING user_id`,
+    const userId = crypto.randomUUID();
+    await pool.query(
+      `INSERT INTO users (user_id, role, email, mobile, password_hash, display_name, buyer_type, org_name, gstin, city, state, consent_version, consent_at)
+       VALUES ($1, 'BUYER', $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, NOW())`,
       [
+        userId,
         data.email ?? null,
         data.mobile ?? null,
         passwordHash,
@@ -147,7 +149,6 @@ export function createAuthRouter(deps: AuthRouterDeps): Router {
         NOTICE_VERSION,
       ],
     );
-    const userId = userRes.rows[0]!.user_id;
 
     const purposes: Array<'ACCOUNT' | 'VERIFICATION' | 'NOTIFICATIONS'> = ['ACCOUNT'];
     if (data.consent.verification) purposes.push('VERIFICATION');
@@ -170,7 +171,11 @@ export function createAuthRouter(deps: AuthRouterDeps): Router {
       requestId: req.requestId ?? null,
     });
 
-    res.status(201).json({ userId, role: 'BUYER', message: 'Buyer account created.' });
+    res.status(201).json({
+      userId,
+      role: 'BUYER',
+      message: 'Buyer account created! A verification notice has been sent to your email/mobile (check Dev Outbox in development).',
+    });
   });
 
   router.post('/auth/register/seller', async (req: Request, res: Response) => {
@@ -214,11 +219,12 @@ export function createAuthRouter(deps: AuthRouterDeps): Router {
       return;
     }
 
-    const userRes = await pool.query<{ user_id: string }>(
-      `INSERT INTO users (role, email, mobile, password_hash, display_name, dob, gender, city, state, consent_version, consent_at)
-       VALUES ('SELLER', $1, $2, $3, $4, $5, $6, $7, $8, $9, NOW())
-       RETURNING user_id`,
+    const userId = crypto.randomUUID();
+    await pool.query(
+      `INSERT INTO users (user_id, role, email, mobile, password_hash, display_name, dob, gender, city, state, consent_version, consent_at)
+       VALUES ($1, 'SELLER', $2, $3, $4, $5, $6, $7, $8, $9, $10, NOW())`,
       [
+        userId,
         data.email ?? null,
         data.mobile ?? null,
         passwordHash,
@@ -230,7 +236,6 @@ export function createAuthRouter(deps: AuthRouterDeps): Router {
         NOTICE_VERSION,
       ],
     );
-    const userId = userRes.rows[0]!.user_id;
 
     await pool.query(
       `INSERT INTO seller_profiles (seller_id, verification_state, city, state, managed_by_flag, manager_name, manager_relation, manager_mobile, manager_consent_at)

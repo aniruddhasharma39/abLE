@@ -120,7 +120,7 @@ export default function JoinSellerPage() {
           </ul>
         </div>
       )}
-      {statusMsg && <p role="status">{statusMsg}</p>}
+      {statusMsg && <div className="status-banner" role="status">{statusMsg}</div>}
       <form className="form-card" onSubmit={handleSubmit} noValidate>
         <div className="field">
           <label htmlFor="seller-name">{t('onboarding.displayName')}</label>

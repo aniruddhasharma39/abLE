@@ -257,6 +257,16 @@ main {
   margin-bottom: 16px;
 }
 
+.status-banner {
+  border: 2px solid var(--accent);
+  background: var(--surface);
+  color: var(--fg);
+  padding: 16px;
+  border-radius: 6px;
+  margin-bottom: 16px;
+  font-weight: 600;
+}
+
 .field-error {
   color: var(--error);
   font-weight: 600;

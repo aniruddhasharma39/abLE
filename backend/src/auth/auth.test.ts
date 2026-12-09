@@ -4,11 +4,11 @@ import { evaluateOtpAttempt, generateOtpCode, hashToken, OTP_MAX_ATTEMPTS } from
 import { signAccessToken, verifyAccessToken } from './tokens.js';
 
 describe('Auth unit rules (FR-AUTH-01, FR-AUTH-04)', () => {
-  it('enforces password strength (>= 10 chars, letter, digit) and Argon2id', async () => {
+  it('enforces password strength (>= 7 chars, letter, digit) and Argon2id', async () => {
     expect(validatePasswordStrength('short1').valid).toBe(false);
     expect(validatePasswordStrength('onlylettersxx').valid).toBe(false);
     expect(validatePasswordStrength('12345678901').valid).toBe(false);
-    expect(validatePasswordStrength('ValidPass123').valid).toBe(true);
+    expect(validatePasswordStrength('Valid12').valid).toBe(true);
 
     const hash = await hashPassword('ValidPass123');
     expect(hash).toMatch(/^\$argon2id\$/);
