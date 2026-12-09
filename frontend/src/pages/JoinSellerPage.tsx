@@ -30,6 +30,11 @@ export default function JoinSellerPage() {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [statusMsg, setStatusMsg] = useState('');
 
+  const refreshCaptcha = () => {
+    setCaptchaAnswer('');
+    void apiFetch<CaptchaData>('/auth/captcha').then(setCaptcha).catch(() => {});
+  };
+
   useEffect(() => {
     const saved = window.localStorage.getItem(DRAFT_KEY);
     if (saved) {
@@ -43,7 +48,7 @@ export default function JoinSellerPage() {
         // ignore invalid draft
       }
     }
-    void apiFetch<CaptchaData>('/auth/captcha').then(setCaptcha).catch(() => {});
+    refreshCaptcha();
   }, []);
 
   // Draft autosave every 30s (IF-UI-10, FR-ONB-03)
@@ -97,6 +102,7 @@ export default function JoinSellerPage() {
       setStatusMsg(t('onboarding.draftSaved'));
     } catch (err) {
       setErrors({ form: err instanceof Error ? err.message : 'Registration failed' });
+      refreshCaptcha();
       setTimeout(() => errorSummaryRef.current?.focus(), 0);
     }
   };
