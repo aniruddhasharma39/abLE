@@ -8,12 +8,48 @@ const HomePage = lazy(async () => ({
     const { t } = useTranslation();
     return (
       <section aria-labelledby="home-heading">
-        <h1 id="home-heading">{t('home.heading')}</h1>
-        <p>{t('home.subtitle')}</p>
+        <div className="hero">
+          <span className="hero-badge">{t('home.badge')}</span>
+          <h1 id="home-heading">{t('home.heading')}</h1>
+          <p>{t('home.subtitle')}</p>
+        </div>
+        <div className="card-grid">
+          <article className="card">
+            <h2>{t('home.buyerCardTitle')}</h2>
+            <p>{t('home.buyerCardBody')}</p>
+            <Link to="/join/buyer">{t('nav.joinBuyer')}</Link>
+          </article>
+          <article className="card">
+            <h2>{t('home.sellerCardTitle')}</h2>
+            <p>{t('home.sellerCardBody')}</p>
+            <Link to="/join/seller">{t('nav.joinSeller')}</Link>
+          </article>
+        </div>
+        <h2 style={{ marginTop: '32px' }}>{t('home.howItWorksHeading')}</h2>
+        <div className="card-grid">
+          <article className="card">
+            <h3>{t('home.step1Title')}</h3>
+            <p>{t('home.step1Body')}</p>
+          </article>
+          <article className="card">
+            <h3>{t('home.step2Title')}</h3>
+            <p>{t('home.step2Body')}</p>
+          </article>
+          <article className="card">
+            <h3>{t('home.step3Title')}</h3>
+            <p>{t('home.step3Body')}</p>
+          </article>
+        </div>
       </section>
     );
   },
 }));
+
+const JoinBuyerPage = lazy(() => import('./pages/JoinBuyerPage'));
+const JoinSellerPage = lazy(() => import('./pages/JoinSellerPage'));
+const LoginPage = lazy(() => import('./pages/LoginPage'));
+const ConsentSettingsPage = lazy(() => import('./pages/ConsentSettingsPage'));
+const DevOutboxPage = lazy(() => import('./pages/DevOutboxPage'));
 
 const AccessibilityPage = lazy(async () => ({
   default: function AccessibilityPage() {
@@ -51,6 +87,7 @@ export function AppShell() {
     const saved = typeof window !== 'undefined' ? window.localStorage.getItem('divyang_text_size') : null;
     return saved === 'large' || saved === 'xlarge' ? saved : 'normal';
   });
+  const [showTimeoutWarning, setShowTimeoutWarning] = useState(false);
 
   useEffect(() => {
     if (highContrast) {
@@ -67,6 +104,16 @@ export function AppShell() {
     window.localStorage.setItem('divyang_text_size', textSize);
   }, [textSize]);
 
+  // Session timeout warning 2 minutes before 15-minute expiry (IF-UI-10)
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      if (window.localStorage.getItem('divyang_token')) {
+        setShowTimeoutWarning(true);
+      }
+    }, 13 * 60_000);
+    return () => window.clearTimeout(timer);
+  }, []);
+
   const toggleLanguage = () => {
     const nextLng = i18n.language === 'hi' ? 'en' : 'hi';
     void i18n.changeLanguage(nextLng);
@@ -81,14 +128,12 @@ export function AppShell() {
         <nav className="nav-bar" aria-label={t('app.title')}>
           <div className="nav-links">
             <Link to="/">{t('nav.home')}</Link>
-            <Link to="/accessibility">{t('nav.accessibility')}</Link>
+            <Link to="/login">{t('nav.login')}</Link>
+            <Link to="/settings/consent">{t('nav.consentSettings')}</Link>
+            {import.meta.env.DEV && <Link to="/dev/outbox">{t('nav.devOutbox')}</Link>}
           </div>
           <div className="nav-links">
-            <button
-              type="button"
-              onClick={toggleLanguage}
-              aria-label={t('nav.languageLabel')}
-            >
+            <button type="button" onClick={toggleLanguage}>
               {i18n.language === 'hi' ? t('nav.switchToEnglish') : t('nav.switchToHindi')}
             </button>
             <button
@@ -112,9 +157,22 @@ export function AppShell() {
         </nav>
       </header>
       <main id="main-content" tabIndex={-1}>
+        {showTimeoutWarning && (
+          <div className="error-summary" role="alert">
+            <span>{t('app.sessionWarning')}</span>
+            <button type="button" onClick={() => setShowTimeoutWarning(false)}>
+              {t('app.extendSession')}
+            </button>
+          </div>
+        )}
         <Suspense fallback={<p>{t('app.loading')}</p>}>
           <Routes>
             <Route path="/" element={<HomePage />} />
+            <Route path="/join/buyer" element={<JoinBuyerPage />} />
+            <Route path="/join/seller" element={<JoinSellerPage />} />
+            <Route path="/login" element={<LoginPage />} />
+            <Route path="/settings/consent" element={<ConsentSettingsPage />} />
+            {import.meta.env.DEV && <Route path="/dev/outbox" element={<DevOutboxPage />} />}
             <Route path="/accessibility" element={<AccessibilityPage />} />
             <Route path="/terms" element={<LegalPage kind="terms" />} />
             <Route path="/privacy" element={<LegalPage kind="privacy" />} />

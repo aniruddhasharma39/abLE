@@ -3,13 +3,20 @@
     "title": "Divyang Talent & Enterprise Marketplace",
     "skipToContent": "Skip to main content",
     "loading": "Loading...",
-    "disclaimer": "Payments and delivery are agreed directly between buyer and seller. The platform is not a party to the transaction."
+    "disclaimer": "Payments and delivery are agreed directly between buyer and seller. The platform is not a party to the transaction.",
+    "sessionWarning": "Your session will expire in 2 minutes.",
+    "extendSession": "Extend Session"
   },
   "disclaimer": {
     "full": "The platform is an introduction and discovery service. It is not a party to any sale or service agreement. It does not process payments, hold funds, guarantee quality, delivery, or food safety, and does not mediate financial disputes. Buyers and Sellers transact entirely offline and at their own risk."
   },
   "nav": {
     "home": "Home",
+    "joinBuyer": "Join as Buyer",
+    "joinSeller": "Join as Seller",
+    "login": "Log In",
+    "consentSettings": "Privacy & Consent",
+    "devOutbox": "Dev Outbox",
     "accessibility": "Accessibility Statement",
     "languageLabel": "Language",
     "switchToHindi": "हिन्दी",
@@ -21,9 +28,68 @@
     "textXLarge": "Extra Large"
   },
   "home": {
+    "badge": "UDID-Verified & Accessible Marketplace",
     "heading": "Divyang Talent & Enterprise Marketplace",
     "subtitle": "Connecting verified Divyangjan artisans, entrepreneurs, and service providers with individual and corporate buyers across India.",
-    "statusLabel": "Platform Status"
+    "statusLabel": "Platform Status",
+    "buyerCardTitle": "For Buyers",
+    "buyerCardBody": "Discover verified Divyangjan artisans and service providers and send structured inquiries.",
+    "sellerCardTitle": "For Sellers (Divyangjan)",
+    "sellerCardBody": "Create your profile, showcase your products or services, and receive direct buyer inquiries.",
+    "howItWorksHeading": "How It Works",
+    "step1Title": "1. Join & Verify",
+    "step1Body": "Sellers verify with UDID; Buyers register in under 90 seconds.",
+    "step2Title": "2. Showcase & Discover",
+    "step2Body": "Browse verified products and services by category, city, or state.",
+    "step3Title": "3. Connect Directly",
+    "step3Body": "Send structured inquiries and agree on terms directly offline."
+  },
+  "auth": {
+    "loginHeading": "Log In",
+    "email": "Email address",
+    "password": "Password",
+    "totpCode": "Admin TOTP code (Admins only)",
+    "submitLogin": "Log In",
+    "loginSuccess": "Logged in successfully.",
+    "errorSummaryHeading": "Please fix the following errors:",
+    "requiredField": "This field is required.",
+    "captchaLabel": "Security check: what is {{a}} + {{b}}?"
+  },
+  "onboarding": {
+    "buyerHeading": "Join as Buyer",
+    "sellerHeading": "Join as Seller (Divyangjan)",
+    "displayName": "Full name",
+    "mobile": "Mobile number",
+    "buyerType": "Buyer type",
+    "individual": "Individual",
+    "corporate": "Corporate",
+    "orgName": "Organization name",
+    "gstin": "GSTIN (optional)",
+    "city": "City",
+    "state": "State",
+    "dob": "Date of birth",
+    "gender": "Gender (optional)",
+    "managedBy": "Managed with Guardian / Caregiver / NGO",
+    "managerName": "Manager name",
+    "managerRelation": "Relationship / Organization",
+    "managerMobile": "Manager mobile number",
+    "consentAccount": "I consent to account creation and management (required).",
+    "consentVerification": "I consent to verification processing.",
+    "consentNotifications": "I consent to receiving inquiry notifications.",
+    "submitBuyer": "Create Buyer Account",
+    "submitSellerDraft": "Save Seller Draft",
+    "draftSaved": "Draft saved automatically."
+  },
+  "consent": {
+    "heading": "Privacy & Consent Settings",
+    "withdraw": "Withdraw",
+    "withdrawn": "Withdrawn",
+    "active": "Active",
+    "loginRequired": "Please log in to manage your consent settings."
+  },
+  "outbox": {
+    "heading": "Development Outbox (SMS & Email)",
+    "empty": "No messages sent yet."
   },
   "accessibility": {
     "heading": "Accessibility Statement",

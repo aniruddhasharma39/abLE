@@ -6,7 +6,7 @@ test.describe('Phase 0 Shell & Accessibility (NFR-ACC-01, IF-UI-01..10, FR-BND-0
     await page.goto('/');
     await expect(page.locator('html')).toHaveAttribute('lang', 'en');
 
-    await page.getByRole('button', { name: 'Language' }).click();
+    await page.getByRole('button', { name: 'हिन्दी' }).click();
     await expect(page.locator('html')).toHaveAttribute('lang', 'hi');
 
     await page.reload();
@@ -38,7 +38,7 @@ test.describe('Phase 0 Shell & Accessibility (NFR-ACC-01, IF-UI-01..10, FR-BND-0
 
     for (const lang of ['en', 'hi'] as const) {
       if (lang === 'hi') {
-        await page.getByRole('button', { name: 'Language' }).click();
+        await page.getByRole('button', { name: 'हिन्दी' }).click();
       }
       for (const highContrast of [false, true]) {
         if (highContrast) {

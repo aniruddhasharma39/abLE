@@ -6,15 +6,23 @@ import { checkDbHealth } from './db/pool.js';
 import type { StorageAdapter } from './storage/adapter.js';
 import { requestIdMiddleware } from './middleware/requestId.js';
 import { errorHandler } from './middleware/errorHandler.js';
+import { createAuthMiddleware } from './middleware/auth.js';
+import { createAccessibleCaptchaProvider } from './auth/captcha.js';
+import { createDevNotificationProvider } from './notifications/provider.js';
+import { createAuthRouter } from './routes/auth.js';
 
 export interface AppDeps {
   pool: Pool;
   storage: StorageAdapter;
   corsOrigin?: string;
+  jwtSecret?: string;
+  nodeEnv?: string;
 }
 
 export function createApp(deps: AppDeps) {
   const app = express();
+  const jwtSecret = deps.jwtSecret ?? 'dev-jwt-secret-change-in-prod';
+  const nodeEnv = deps.nodeEnv ?? 'development';
 
   app.use(helmet());
   app.use(
@@ -25,6 +33,7 @@ export function createApp(deps: AppDeps) {
   );
   app.use(express.json());
   app.use(requestIdMiddleware);
+  app.use(createAuthMiddleware(deps.pool, jwtSecret));
 
   app.get('/api/health', async (_req, res) => {
     const [db, storage] = await Promise.all([
@@ -35,6 +44,17 @@ export function createApp(deps: AppDeps) {
     const httpStatus = status === 'ok' ? 200 : 503;
     res.status(httpStatus).json({ status, db, storage });
   });
+
+  app.use(
+    '/api',
+    createAuthRouter({
+      pool: deps.pool,
+      jwtSecret,
+      captcha: createAccessibleCaptchaProvider(),
+      notifications: createDevNotificationProvider(),
+      nodeEnv,
+    }),
+  );
 
   app.use(errorHandler);
 
