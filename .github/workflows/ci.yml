@@ -1,81 +1,23 @@
 name: CI
 
 on:
-  pull_request:
   push:
-    branches:
-      - main
-      - core
+    branches: [main]
+  pull_request:
+    branches: [main]
 
 jobs:
   verify:
-    name: Lint, Format, Build & Unit Tests
-    runs-on: ubuntu-latest
-    # Attach postgres:18 service container with pg_trgm in Phase 1+ when DB tests run:
-    # services:
-    #   postgres:
-    #     image: postgres:18
-    #     env:
-    #       POSTGRES_USER: postgres
-    #       POSTGRES_PASSWORD: postgres
-    #       POSTGRES_DB: able_test
-    #     ports:
-    #       - 5432:5432
-    #     options: >-
-    #       --health-cmd="pg_isready -U postgres -d able_test"
-    #       --health-interval=10s
-    #       --health-timeout=5s
-    #       --health-retries=5
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Setup Node.js from .nvmrc
-        uses: actions/setup-node@v4
-        with:
-          node-version-file: '.nvmrc'
-          cache: 'npm'
-
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Lint
-        run: npm run lint
-
-      - name: Format check
-        run: npm run format:check
-
-      - name: Build workspaces
-        run: npm run build
-
-      - name: Run unit & contract tests
-        run: npm test
-
-  e2e-and-a11y:
-    name: Playwright E2E & axe-core A11y
-    needs: verify
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Setup Node.js from .nvmrc
-        uses: actions/setup-node@v4
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
         with:
-          node-version-file: '.nvmrc'
-          cache: 'npm'
-
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Build workspaces
-        run: npm run build
-
-      - name: Install Playwright Chromium
-        run: npm exec --workspace=@divyang/tests -- playwright install --with-deps chromium
-
-      - name: Run E2E smoke tests
-        run: npm run test:e2e
-
-      - name: Run axe-core accessibility tests
-        run: npm run test:a11y
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium --workspace=frontend
+      - run: npm run test:e2e

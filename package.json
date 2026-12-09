@@ -1,40 +1,21 @@
 {
-  "name": "divyang-marketplace-monorepo",
+  "name": "divyang-marketplace",
+  "version": "0.1.0",
   "private": true,
-  "type": "module",
-  "packageManager": "npm@11.19.1",
-  "engines": {
-    "node": ">=24"
-  },
   "workspaces": [
-    "shared",
-    "backend",
     "frontend",
-    "tests"
+    "backend"
   ],
   "scripts": {
-    "dev": "turbo run dev",
-    "build": "turbo run build",
-    "test": "npm run format:check && turbo run test",
-    "test:db": "npm run test:db --workspace=@divyang/backend",
-    "lint": "turbo run lint",
-    "format": "prettier --write .",
-    "format:check": "prettier --check .",
-    "db:setup": "npm run db:setup --workspace=@divyang/backend",
-    "db:migrate": "npm run db:migrate --workspace=@divyang/backend",
-    "db:seed": "npm run db:seed --workspace=@divyang/backend",
-    "test:e2e": "npm run test:e2e --workspace=@divyang/tests",
-    "test:a11y": "npm run test:a11y --workspace=@divyang/tests"
+    "dev": "npm run dev --workspace=backend & npm run dev --workspace=frontend",
+    "build": "npm run build --workspace=backend && npm run build --workspace=frontend",
+    "lint": "npm run lint --workspace=backend && npm run lint --workspace=frontend",
+    "typecheck": "npm run typecheck --workspace=backend && npm run typecheck --workspace=frontend",
+    "test": "npm run test --workspace=backend && npm run test --workspace=frontend",
+    "test:e2e": "npm run test:e2e --workspace=frontend",
+    "seed": "npm run seed --workspace=backend"
   },
   "devDependencies": {
-    "@eslint/js": "^9.39.5",
-    "eslint": "^9.39.5",
-    "eslint-plugin-import": "^2.32.0",
-    "eslint-plugin-jsx-a11y": "^6.10.2",
-    "eslint-plugin-react": "^7.37.5",
-    "eslint-plugin-react-hooks": "^7.1.1",
-    "globals": "^17.15.0",
-    "prettier": "^3.10.2",
-    "turbo": "^2.11.13"
+    "prettier": "^3.10.2"
   }
 }

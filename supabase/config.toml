@@ -1,0 +1,22 @@
+project_id = "divyang-marketplace"
+
+[api]
+enabled = true
+port = 54321
+
+[db]
+port = 54322
+major_version = 16
+
+[storage]
+enabled = true
+file_size_limit = "50MiB"
+
+[storage.buckets.udid-private]
+public = false
+
+[storage.buckets.media-private-originals]
+public = false
+
+[storage.buckets.media-public]
+public = true

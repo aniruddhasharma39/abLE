@@ -1,9 +1,0 @@
-node_modules/
-dist/
-build/
-coverage/
-.turbo/
-playwright-report/
-test-results/
-package-lock.json
-docs/SRS Divyang Talent & Enterprise Marketplace Platform.pdf
