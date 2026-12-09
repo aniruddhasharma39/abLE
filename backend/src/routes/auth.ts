@@ -33,6 +33,7 @@ const buyerRegisterSchema = z.object({
   gstin: z.string().optional(),
   city: z.string().min(1),
   state: z.string().min(1),
+  otpCode: z.string().trim().min(1).optional(),
   captchaId: z.string().min(1),
   captchaAnswer: z.string().min(1),
   consent: consentSchema,
@@ -80,6 +81,47 @@ async function checkRateLimit(pool: Pool, accountKey: string, ip: string): Promi
   return null;
 }
 
+async function verifyAndConsumeOtp(
+  pool: Pool,
+  target: string,
+  code: string,
+): Promise<{ ok: true } | { ok: false; status: number; code: string; message: string }> {
+  const challengeRes = await pool.query<{
+    challenge_id: string;
+    code_hash: string;
+    attempts: number;
+    locked_until: Date | null;
+    expires_at: Date;
+    consumed_at: Date | null;
+  }>(
+    'SELECT challenge_id, code_hash, attempts, locked_until, expires_at, consumed_at FROM otp_challenges WHERE target = $1 ORDER BY created_at DESC LIMIT 1',
+    [target],
+  );
+  const challenge = challengeRes.rows[0];
+  if (!challenge) {
+    return { ok: false, status: 400, code: 'OTP_INVALID', message: 'Invalid or expired OTP.' };
+  }
+  const check = evaluateOtpAttempt(challenge, code);
+  if (!check.ok) {
+    if (check.reason === 'INVALID' || check.reason === 'LOCKED') {
+      await pool.query(
+        'UPDATE otp_challenges SET attempts = attempts + 1, locked_until = $1 WHERE challenge_id = $2',
+        [check.lockUntil ?? null, challenge.challenge_id],
+      );
+    }
+    return {
+      ok: false,
+      status: check.reason === 'LOCKED' ? 429 : 400,
+      code: `OTP_${check.reason}`,
+      message: 'OTP verification failed. Please request a new code.',
+    };
+  }
+  await pool.query('UPDATE otp_challenges SET consumed_at = NOW() WHERE challenge_id = $1', [
+    challenge.challenge_id,
+  ]);
+  return { ok: true };
+}
+
 export function createAuthRouter(deps: AuthRouterDeps): Router {
   const router = Router();
   const { pool, jwtSecret, captcha, notifications, nodeEnv } = deps;
@@ -106,6 +148,15 @@ export function createAuthRouter(deps: AuthRouterDeps): Router {
     if (!captcha.verifyChallenge(data.captchaId, data.captchaAnswer)) {
       res.status(400).json({ error: { code: 'CAPTCHA_FAILED', message: 'Verification answer was incorrect. Please try again.' } });
       return;
+    }
+
+    if (data.otpCode) {
+      const otpTarget = (data.mobile ?? data.email)!;
+      const otpResult = await verifyAndConsumeOtp(pool, otpTarget, data.otpCode);
+      if (!otpResult.ok) {
+        res.status(otpResult.status).json({ error: { code: otpResult.code, message: otpResult.message } });
+        return;
+      }
     }
 
     let passwordHash: string | null = null;
@@ -170,7 +221,24 @@ export function createAuthRouter(deps: AuthRouterDeps): Router {
       requestId: req.requestId ?? null,
     });
 
-    res.status(201).json({ userId, role: 'BUYER', message: 'Buyer account created.' });
+    const accessToken = signAccessToken(
+      { sub: userId, role: 'BUYER', mfaVerified: false },
+      jwtSecret,
+    );
+    const refreshToken = generateRefreshToken();
+    const refreshExpires = new Date(Date.now() + REFRESH_TOKEN_TTL_DAYS * 86400_000);
+    await pool.query(
+      'INSERT INTO refresh_tokens (user_id, token_hash, expires_at) VALUES ($1, $2, $3)',
+      [userId, hashToken(refreshToken), refreshExpires],
+    );
+
+    res.status(201).json({
+      userId,
+      role: 'BUYER',
+      accessToken,
+      refreshToken,
+      message: 'Buyer account created.',
+    });
   });
 
   router.post('/auth/register/seller', async (req: Request, res: Response) => {
@@ -289,39 +357,11 @@ export function createAuthRouter(deps: AuthRouterDeps): Router {
   router.post('/auth/otp/verify', async (req: Request, res: Response) => {
     const target = String(req.body?.target ?? '').trim();
     const code = String(req.body?.code ?? '').trim();
-    const challengeRes = await pool.query<{
-      challenge_id: string;
-      code_hash: string;
-      attempts: number;
-      locked_until: Date | null;
-      expires_at: Date;
-      consumed_at: Date | null;
-    }>(
-      'SELECT challenge_id, code_hash, attempts, locked_until, expires_at, consumed_at FROM otp_challenges WHERE target = $1 ORDER BY created_at DESC LIMIT 1',
-      [target],
-    );
-    const challenge = challengeRes.rows[0];
-    if (!challenge) {
-      res.status(400).json({ error: { code: 'OTP_INVALID', message: 'Invalid or expired OTP.' } });
+    const result = await verifyAndConsumeOtp(pool, target, code);
+    if (!result.ok) {
+      res.status(result.status).json({ error: { code: result.code, message: result.message } });
       return;
     }
-    const check = evaluateOtpAttempt(challenge, code);
-    if (!check.ok) {
-      if (check.reason === 'INVALID' || check.reason === 'LOCKED') {
-        await pool.query(
-          'UPDATE otp_challenges SET attempts = attempts + 1, locked_until = $1 WHERE challenge_id = $2',
-          [check.lockUntil ?? null, challenge.challenge_id],
-        );
-      }
-      res.status(check.reason === 'LOCKED' ? 429 : 400).json({
-        error: { code: `OTP_${check.reason}`, message: 'OTP verification failed. Please request a new code.' },
-      });
-      return;
-    }
-
-    await pool.query('UPDATE otp_challenges SET consumed_at = NOW() WHERE challenge_id = $1', [
-      challenge.challenge_id,
-    ]);
     res.status(200).json({ verified: true });
   });
 

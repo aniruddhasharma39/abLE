@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { apiFetch } from '../api/client';
 
@@ -9,6 +10,7 @@ interface CaptchaData {
 
 export default function JoinBuyerPage() {
   const { t } = useTranslation();
+  const navigate = useNavigate();
   const errorSummaryRef = useRef<HTMLDivElement>(null);
   const [displayName, setDisplayName] = useState('');
   const [email, setEmail] = useState('');
@@ -23,6 +25,7 @@ export default function JoinBuyerPage() {
   const [consentNotifications, setConsentNotifications] = useState(false);
   const [captcha, setCaptcha] = useState<CaptchaData | null>(null);
   const [captchaAnswer, setCaptchaAnswer] = useState('');
+  const [otpCode, setOtpCode] = useState('');
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [statusMsg, setStatusMsg] = useState('');
 
@@ -34,6 +37,26 @@ export default function JoinBuyerPage() {
   useEffect(() => {
     refreshCaptcha();
   }, []);
+
+  const handleRequestOtp = async () => {
+    const target = mobile.trim() || email.trim();
+    if (!target) {
+      setErrors({ contact: 'Provide either an email or mobile number before requesting OTP.' });
+      setTimeout(() => errorSummaryRef.current?.focus(), 0);
+      return;
+    }
+    setErrors({});
+    try {
+      const res = await apiFetch<{ message: string }>('/auth/otp/request', {
+        method: 'POST',
+        body: JSON.stringify({ target }),
+      });
+      setStatusMsg(`${res.message} Open /dev/outbox to copy your OTP.`);
+    } catch (err) {
+      setErrors({ form: err instanceof Error ? err.message : 'Failed to send OTP' });
+      setTimeout(() => errorSummaryRef.current?.focus(), 0);
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -56,7 +79,7 @@ export default function JoinBuyerPage() {
 
     setErrors({});
     try {
-      const res = await apiFetch<{ message: string }>('/auth/register/buyer', {
+      const res = await apiFetch<{ message: string; accessToken?: string }>('/auth/register/buyer', {
         method: 'POST',
         body: JSON.stringify({
           displayName,
@@ -68,12 +91,17 @@ export default function JoinBuyerPage() {
           gstin: gstin || undefined,
           city,
           state,
+          otpCode: otpCode.trim() || undefined,
           captchaId: captcha?.challengeId ?? '',
           captchaAnswer,
           consent: { account: true, verification: false, notifications: consentNotifications },
         }),
       });
+      if (res.accessToken) {
+        window.localStorage.setItem('divyang_token', res.accessToken);
+      }
       setStatusMsg(res.message);
+      navigate('/');
     } catch (err) {
       setErrors({ form: err instanceof Error ? err.message : 'Registration failed' });
       refreshCaptcha();
@@ -116,6 +144,15 @@ export default function JoinBuyerPage() {
           <input id="buyer-mobile" type="tel" value={mobile} onChange={(e) => setMobile(e.target.value)} />
         </div>
         <div className="field">
+          <button type="button" onClick={handleRequestOtp}>
+            Request OTP
+          </button>
+        </div>
+        <div className="field">
+          <label htmlFor="buyer-otp">OTP Code (from SMS/Email)</label>
+          <input id="buyer-otp" type="text" value={otpCode} onChange={(e) => setOtpCode(e.target.value)} />
+        </div>
+        <div className="field">
           <label htmlFor="buyer-password">{t('auth.password')}</label>
           <input id="buyer-password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} />
         </div>
@@ -130,7 +167,15 @@ export default function JoinBuyerPage() {
           <>
             <div className="field">
               <label htmlFor="buyer-org">{t('onboarding.orgName')}</label>
-              <input id="buyer-org" type="text" value={orgName} onChange={(e) => setOrgName(e.target.value)} />
+              <input
+                id="buyer-org"
+                type="text"
+                value={orgName}
+                onChange={(e) => setOrgName(e.target.value)}
+                aria-invalid={Boolean(errors.orgName)}
+                aria-describedby={errors.orgName ? 'buyer-org-err' : undefined}
+              />
+              {errors.orgName && <span id="buyer-org-err" className="field-error">{errors.orgName}</span>}
             </div>
             <div className="field">
               <label htmlFor="buyer-gstin">{t('onboarding.gstin')}</label>
