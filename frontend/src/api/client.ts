@@ -10,7 +10,18 @@ export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> 
   });
 
   if (!res.ok) {
-    throw new Error(`Request failed with status ${res.status}`);
+    let message = `Request failed with status ${res.status}`;
+    try {
+      const data = (await res.json()) as { error?: { message?: string }; message?: string };
+      if (data?.error?.message) {
+        message = data.error.message;
+      } else if (data?.message) {
+        message = data.message;
+      }
+    } catch {
+      // ignore non-JSON error responses
+    }
+    throw new Error(message);
   }
 
   return (await res.json()) as T;

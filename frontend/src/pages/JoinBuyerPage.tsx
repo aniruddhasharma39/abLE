@@ -26,14 +26,22 @@ export default function JoinBuyerPage() {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [statusMsg, setStatusMsg] = useState('');
 
-  useEffect(() => {
+  const refreshCaptcha = () => {
+    setCaptchaAnswer('');
     void apiFetch<CaptchaData>('/auth/captcha').then(setCaptcha).catch(() => {});
+  };
+
+  useEffect(() => {
+    refreshCaptcha();
   }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const nextErrors: Record<string, string> = {};
     if (!displayName.trim()) nextErrors.displayName = t('auth.requiredField');
+    if (!email.trim() && !mobile.trim()) {
+      nextErrors.contact = 'Provide either an email or mobile number.';
+    }
     if (!city.trim()) nextErrors.city = t('auth.requiredField');
     if (!state.trim()) nextErrors.state = t('auth.requiredField');
     if (buyerType === 'CORPORATE' && !orgName.trim()) nextErrors.orgName = t('auth.requiredField');
@@ -68,6 +76,7 @@ export default function JoinBuyerPage() {
       setStatusMsg(res.message);
     } catch (err) {
       setErrors({ form: err instanceof Error ? err.message : 'Registration failed' });
+      refreshCaptcha();
       setTimeout(() => errorSummaryRef.current?.focus(), 0);
     }
   };
