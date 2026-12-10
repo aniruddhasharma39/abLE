@@ -108,10 +108,14 @@ async function main() {
         [sid],
       );
       const validUntil = new Date(Date.now() + 6 * 86400_000).toISOString().slice(0, 10);
+      await pool.query('DELETE FROM udid_verifications WHERE seller_id = $1 AND udid_number_hash = $2', [
+        sid,
+        `hash-temp-${sid}`,
+      ]);
       await pool.query(
         `INSERT INTO udid_verifications (seller_id, attempt_no, udid_number_enc, udid_number_hash, document_type, document_object_key, validity_type, valid_until, status, decided_at)
-         VALUES ($1, 1, 'enc-temp', 'hash-temp-' || $1, 'UDID_CARD', 'udid-private/temp', 'TEMPORARY', $2::date, 'APPROVED', NOW())`,
-        [sid, validUntil],
+         VALUES ($1, 1, 'enc-temp', $2, 'UDID_CARD', 'udid-private/temp', 'TEMPORARY', $3::date, 'APPROVED', NOW())`,
+        [sid, `hash-temp-${sid}`, validUntil],
       );
     }
 
@@ -209,12 +213,15 @@ async function main() {
         ],
       );
 
+      await pool.query("DELETE FROM media_assets WHERE owner_id = $1 AND object_key LIKE $2", [
+        sid,
+        `${sid}/gallery/seed-%`,
+      ]);
       for (let i = 1; i <= 3; i++) {
         const mediaId = crypto.randomUUID();
         await pool.query(
           `INSERT INTO media_assets (media_id, owner_id, kind, object_key, mime_type, byte_size, alt_text, suggested_alt_text, sort_order)
-           VALUES ($1, $2, 'GALLERY', $3, 'image/png', 128, $4, $4, $5)
-           ON CONFLICT DO NOTHING`,
+           VALUES ($1, $2, 'GALLERY', $3, 'image/png', 128, $4, $4, $5)`,
           [
             mediaId,
             sid,
@@ -226,10 +233,10 @@ async function main() {
       }
 
       if (p.isPerformer) {
+        await pool.query('DELETE FROM profile_embeds WHERE seller_id = $1', [sid]);
         await pool.query(
           `INSERT INTO profile_embeds (seller_id, host, original_url, embed_url, title, transcript_url, description, sort_order)
-           VALUES ($1, 'YOUTUBE', 'https://www.youtube.com/watch?v=dQw4w9WgXcQ', 'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?rel=0', 'Evening Raga Yaman Solo Performance', 'https://example.com/transcripts/yaman', '12-minute live classical sitar recital with acoustic accompaniment.', 0)
-           ON CONFLICT DO NOTHING`,
+           VALUES ($1, 'YOUTUBE', 'https://www.youtube.com/watch?v=dQw4w9WgXcQ', 'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?rel=0', 'Evening Raga Yaman Solo Performance', 'https://example.com/transcripts/yaman', '12-minute live classical sitar recital with acoustic accompaniment.', 0)`,
           [sid],
         );
       }
