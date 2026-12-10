@@ -12,6 +12,7 @@ import { createDevNotificationProvider } from './notifications/provider.js';
 import { createAuthRouter } from './routes/auth.js';
 import { createUdidRouter } from './routes/udid.js';
 import { createProfileRouter } from './routes/profile.js';
+import { createCatalogueRouter } from './routes/catalogue.js';
 
 export interface AppDeps {
   pool: Pool;
@@ -87,6 +88,12 @@ export function createApp(deps: AppDeps) {
     createProfileRouter({
       pool: deps.pool,
       storage: deps.storage,
+    }),
+  );
+  app.use(
+    '/api',
+    createCatalogueRouter({
+      pool: deps.pool,
     }),
   );
 

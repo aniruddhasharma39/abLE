@@ -33,6 +33,15 @@ interface PublicProfileData {
   contactVisibility?: 'PUBLIC_TO_LOGGED_IN' | 'GATED';
   canViewContact?: boolean;
   managedByDisclosure?: { managerName: string | null; managerRelation: string | null } | null;
+  listings?: Array<{
+    listingId: string;
+    type: 'PRODUCT' | 'SERVICE';
+    title: string;
+    priceMode: string;
+    priceLabel: string;
+    city: string;
+    state: string;
+  }>;
 }
 
 const AVAILABILITY_SYMBOL: Record<'AVAILABLE' | 'LIMITED' | 'NOT_TAKING_ORDERS', string> = {
@@ -213,6 +222,22 @@ export default function PublicSellerProfilePage() {
                     </a>
                   </p>
                 )}
+              </article>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {profile.listings && profile.listings.length > 0 && (
+        <section aria-labelledby="seller-listings-sec" style={{ marginBottom: '24px' }}>
+          <h2 id="seller-listings-sec">{t('publicProfile.listingsHeading')}</h2>
+          <div className="card-grid">
+            {profile.listings.map((lst) => (
+              <article key={lst.listingId} className="card">
+                <h3>{lst.title}</h3>
+                <p>{lst.type} · {lst.city}, {lst.state}</p>
+                <p><strong>{lst.priceLabel}</strong></p>
+                <Link to={`/l/${lst.listingId}`}>{t('catalogue.viewListing')}</Link>
               </article>
             ))}
           </div>

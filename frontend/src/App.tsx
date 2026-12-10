@@ -56,8 +56,11 @@ const ConsentSettingsPage = lazy(() => import('./pages/ConsentSettingsPage'));
 const DevOutboxPage = lazy(() => import('./pages/DevOutboxPage'));
 const SellerVerificationPage = lazy(() => import('./pages/SellerVerificationPage'));
 const SellerProfileEditorPage = lazy(() => import('./pages/SellerProfileEditorPage'));
+const SellerListingsPage = lazy(() => import('./pages/SellerListingsPage'));
 const PublicSellerProfilePage = lazy(() => import('./pages/PublicSellerProfilePage'));
+const ListingDetailPage = lazy(() => import('./pages/ListingDetailPage'));
 const AdminVerificationsPage = lazy(() => import('./pages/AdminVerificationsPage'));
+const AdminCategoriesPage = lazy(() => import('./pages/AdminCategoriesPage'));
 
 const AccessibilityPage = lazy(async () => ({
   default: function AccessibilityPage() {
@@ -156,6 +159,7 @@ export function AppShell() {
             <Link to="/">{t('nav.home')}</Link>
             <Link to="/login">{t('nav.login')}</Link>
             <Link to="/seller/profile">{t('nav.sellerProfile')}</Link>
+            <Link to="/seller/listings">{t('nav.sellerListings')}</Link>
             <Link to="/settings/consent">{t('nav.consentSettings')}</Link>
             {import.meta.env.DEV && <Link to="/dev/outbox">{t('nav.devOutbox')}</Link>}
           </div>
@@ -217,7 +221,24 @@ export function AppShell() {
                 </RequireCapability>
               }
             />
+            <Route
+              path="/seller/listings"
+              element={
+                <RequireCapability capability="manage_listing">
+                  <SellerListingsPage />
+                </RequireCapability>
+              }
+            />
             <Route path="/s/:slug" element={<PublicSellerProfilePage />} />
+            <Route path="/l/:id" element={<ListingDetailPage />} />
+            <Route
+              path="/admin/categories"
+              element={
+                <RequireCapability capability="moderate_reports_listings">
+                  <AdminCategoriesPage />
+                </RequireCapability>
+              }
+            />
             <Route
               path="/admin"
               element={

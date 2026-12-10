@@ -141,7 +141,10 @@ export function stripImageMetadata(buffer: Buffer, mime: PortfolioImageMime): Bu
   return stripWebpMetadata(buffer);
 }
 
-export function suggestAltText(kind: 'COVER' | 'PHOTO' | 'GALLERY', fileName?: string): string {
+export function suggestAltText(
+  kind: 'COVER' | 'PHOTO' | 'GALLERY' | 'LISTING',
+  fileName?: string,
+): string {
   const cleaned = (fileName ?? '')
     .replace(/\.[a-zA-Z0-9]+$/, '')
     .replace(/[_-]+/g, ' ')
@@ -149,10 +152,17 @@ export function suggestAltText(kind: 'COVER' | 'PHOTO' | 'GALLERY', fileName?: s
     .trim();
   if (cleaned.length >= 4) {
     const prefix =
-      kind === 'COVER' ? 'Cover banner:' : kind === 'PHOTO' ? 'Profile photo:' : 'Portfolio work:';
+      kind === 'COVER'
+        ? 'Cover banner:'
+        : kind === 'PHOTO'
+          ? 'Profile photo:'
+          : kind === 'LISTING'
+            ? 'Listing item:'
+            : 'Portfolio work:';
     return `${prefix} ${cleaned}`.slice(0, 250);
   }
   if (kind === 'COVER') return 'Seller studio and craft banner image';
   if (kind === 'PHOTO') return 'Seller profile portrait';
+  if (kind === 'LISTING') return 'Product or service sample photo';
   return 'Handcrafted item or performance sample from seller portfolio';
 }

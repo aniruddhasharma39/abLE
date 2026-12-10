@@ -242,7 +242,347 @@ async function main() {
       }
     }
 
-    console.log('Seeded Admin, Buyer, Sellers (all 6 states), and 3 Phase 3 full profiles.');
+    // Phase 4 seed: Product & Service categories + 6 products & 3 services across all price modes
+    const productCategories = [
+      { en: 'Chocolates', hi: 'चॉकलेट' },
+      { en: 'Gift Hampers', hi: 'उपहार हैम्पर' },
+      { en: 'Paintings', hi: 'चित्रकला' },
+      { en: 'Art & Craft', hi: 'कला और शिल्प' },
+      { en: 'Decoration Items', hi: 'सजावट सामग्री' },
+      { en: 'Food Products', hi: 'खाद्य उत्पाद' },
+    ] as const;
+    const serviceCategories = [
+      { en: 'Anchoring', hi: 'एंकरिंग / मंच संचालन' },
+      { en: 'Singing', hi: 'गायन' },
+      { en: 'Dancing', hi: 'नृत्य' },
+    ] as const;
+
+    const categoryIds = new Map<string, string>();
+    for (const c of productCategories) {
+      const cRes = await pool.query<{ category_id: string }>(
+        `INSERT INTO categories (type, name_en, name_hi, active)
+         VALUES ('PRODUCT', $1, $2, TRUE)
+         ON CONFLICT (type, name_en) DO UPDATE SET name_hi = EXCLUDED.name_hi, active = TRUE
+         RETURNING category_id`,
+        [c.en, c.hi],
+      );
+      if (cRes.rows[0]) categoryIds.set(`PRODUCT:${c.en}`, cRes.rows[0].category_id);
+    }
+    for (const c of serviceCategories) {
+      const cRes = await pool.query<{ category_id: string }>(
+        `INSERT INTO categories (type, name_en, name_hi, active)
+         VALUES ('SERVICE', $1, $2, TRUE)
+         ON CONFLICT (type, name_en) DO UPDATE SET name_hi = EXCLUDED.name_hi, active = TRUE
+         RETURNING category_id`,
+        [c.en, c.hi],
+      );
+      if (cRes.rows[0]) categoryIds.set(`SERVICE:${c.en}`, cRes.rows[0].category_id);
+    }
+
+    const sellerLookup = await pool.query<{ seller_id: string; slug: string }>(
+      "SELECT seller_id, slug FROM seller_profiles WHERE slug IN ('meera-blue-pottery', 'arjun-verma-sitar', 'kavita-accessible-design')",
+    );
+    const sellerBySlug = new Map(sellerLookup.rows.map((r) => [r.slug, r.seller_id]));
+    const meeraId = sellerBySlug.get('meera-blue-pottery');
+    const arjunId = sellerBySlug.get('arjun-verma-sitar');
+    const kavitaId = sellerBySlug.get('kavita-accessible-design');
+
+    if (meeraId && arjunId && kavitaId) {
+      await pool.query('DELETE FROM listings WHERE seller_id IN ($1, $2, $3)', [meeraId, arjunId, kavitaId]);
+
+      const seedListings: Array<{
+        sellerId: string;
+        type: 'PRODUCT' | 'SERVICE';
+        categoryKey: string;
+        title: string;
+        description: string;
+        tags: string[];
+        priceMode: 'PUBLIC_FIXED' | 'STARTING_FROM_RANGE' | 'MASKED';
+        priceMin: number | null;
+        priceMax: number | null;
+        priceUnit: 'PER_PIECE' | 'PER_KG' | 'PER_HOUR' | 'PER_EVENT' | null;
+        moq?: number;
+        leadTimeDays?: number;
+        shippingScope?: 'LOCAL_CITY' | 'WITHIN_STATE' | 'PAN_INDIA' | 'PICKUP_ONLY';
+        corporateBulk?: boolean;
+        customization?: boolean;
+        bulkCapacity?: number;
+        fssai?: string | null;
+        travelRadiusKm?: number;
+        onlineOnly?: boolean;
+        eventTypes?: string[];
+        groupSize?: string;
+        duration?: string;
+        sampleLinks?: Array<{ host: string; originalUrl: string; embedUrl: string; title: string }>;
+        city: string;
+        state: string;
+      }> = [
+        {
+          sellerId: meeraId,
+          type: 'PRODUCT',
+          categoryKey: 'PRODUCT:Art & Craft',
+          title: 'Hand-Painted Jaipur Blue Pottery Tea Set',
+          description: 'Traditional lead-free glazed blue pottery teapot with 4 cups, ideal for festive gifting.',
+          tags: ['blue pottery', 'tea set', 'handmade'],
+          priceMode: 'PUBLIC_FIXED',
+          priceMin: 1850,
+          priceMax: null,
+          priceUnit: 'PER_PIECE',
+          moq: 1,
+          leadTimeDays: 5,
+          shippingScope: 'PAN_INDIA',
+          corporateBulk: true,
+          customization: true,
+          bulkCapacity: 150,
+          city: 'Jaipur',
+          state: 'Rajasthan',
+        },
+        {
+          sellerId: meeraId,
+          type: 'PRODUCT',
+          categoryKey: 'PRODUCT:Decoration Items',
+          title: 'Festive Ceramic Tealight Holder Set (Pack of 6)',
+          description: 'Artisan ceramic diyas and tealight holders in cobalt blue motifs.',
+          tags: ['diwali', 'decor', 'ceramic'],
+          priceMode: 'STARTING_FROM_RANGE',
+          priceMin: 450,
+          priceMax: 1200,
+          priceUnit: 'PER_PIECE',
+          moq: 5,
+          leadTimeDays: 4,
+          shippingScope: 'PAN_INDIA',
+          corporateBulk: true,
+          customization: false,
+          bulkCapacity: 500,
+          city: 'Jaipur',
+          state: 'Rajasthan',
+        },
+        {
+          sellerId: kavitaId,
+          type: 'PRODUCT',
+          categoryKey: 'PRODUCT:Gift Hampers',
+          title: 'Inclusive Braille Greeting & Corporate Welcome Kit',
+          description: 'Custom embossed Braille greeting cards paired with tactile stationery notebooks.',
+          tags: ['braille', 'corporate hamper', 'inclusive'],
+          priceMode: 'MASKED',
+          priceMin: 950,
+          priceMax: null,
+          priceUnit: 'PER_PIECE',
+          moq: 10,
+          leadTimeDays: 7,
+          shippingScope: 'PAN_INDIA',
+          corporateBulk: true,
+          customization: true,
+          bulkCapacity: 300,
+          city: 'Kochi',
+          state: 'Kerala',
+        },
+        {
+          sellerId: kavitaId,
+          type: 'PRODUCT',
+          categoryKey: 'PRODUCT:Paintings',
+          title: 'Tactile Mixed-Media Canvas Artwork',
+          description: 'Textured acrylic canvas painting designed for both visual and tactile appreciation.',
+          tags: ['painting', 'tactile art', 'canvas'],
+          priceMode: 'PUBLIC_FIXED',
+          priceMin: 3200,
+          priceMax: null,
+          priceUnit: 'PER_PIECE',
+          moq: 1,
+          leadTimeDays: 10,
+          shippingScope: 'WITHIN_STATE',
+          corporateBulk: false,
+          customization: true,
+          city: 'Kochi',
+          state: 'Kerala',
+        },
+        {
+          sellerId: meeraId,
+          type: 'PRODUCT',
+          categoryKey: 'PRODUCT:Food Products',
+          title: 'Artisanal Roasted Almond Dark Chocolates (250g)',
+          description: 'Small-batch dark chocolates crafted with roasted almonds and natural jaggery.',
+          tags: ['chocolates', 'food', 'gifting'],
+          priceMode: 'PUBLIC_FIXED',
+          priceMin: 680,
+          priceMax: null,
+          priceUnit: 'PER_KG',
+          moq: 2,
+          leadTimeDays: 3,
+          shippingScope: 'LOCAL_CITY',
+          corporateBulk: true,
+          customization: true,
+          bulkCapacity: 100,
+          fssai: '21524001001234',
+          city: 'Jaipur',
+          state: 'Rajasthan',
+        },
+        {
+          sellerId: kavitaId,
+          type: 'PRODUCT',
+          categoryKey: 'PRODUCT:Food Products',
+          title: 'Homemade Spiced Banana Chips (500g Pack)',
+          description: 'Traditional Kerala-style crisp banana chips prepared in cold-pressed coconut oil.',
+          tags: ['snacks', 'kerala', 'homemade'],
+          priceMode: 'STARTING_FROM_RANGE',
+          priceMin: 240,
+          priceMax: 420,
+          priceUnit: 'PER_KG',
+          moq: 1,
+          leadTimeDays: 2,
+          shippingScope: 'PAN_INDIA',
+          corporateBulk: false,
+          customization: false,
+          fssai: null,
+          city: 'Kochi',
+          state: 'Kerala',
+        },
+        {
+          sellerId: arjunId,
+          type: 'SERVICE',
+          categoryKey: 'SERVICE:Singing',
+          title: 'Hindustani Classical Sitar & Vocal Concert',
+          description: 'Live classical sitar and devotional vocal recital for cultural evenings and corporate galas.',
+          tags: ['sitar', 'classical', 'live music'],
+          priceMode: 'STARTING_FROM_RANGE',
+          priceMin: 12000,
+          priceMax: 35000,
+          priceUnit: 'PER_EVENT',
+          travelRadiusKm: 500,
+          onlineOnly: false,
+          eventTypes: ['Corporate', 'Wedding', 'School/College', 'Community'],
+          groupSize: '1-3 artists',
+          duration: '60-120 mins',
+          sampleLinks: [
+            {
+              host: 'YOUTUBE',
+              originalUrl: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+              embedUrl: 'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?rel=0',
+              title: 'Raga Yaman Live Recital',
+            },
+          ],
+          city: 'Lucknow',
+          state: 'Uttar Pradesh',
+        },
+        {
+          sellerId: arjunId,
+          type: 'SERVICE',
+          categoryKey: 'SERVICE:Anchoring',
+          title: 'Bilingual Corporate Event Anchoring (EN/HI)',
+          description: 'Experienced bilingual emcee and host for inclusive conferences, town halls, and awards nights.',
+          tags: ['anchoring', 'emcee', 'bilingual'],
+          priceMode: 'MASKED',
+          priceMin: 15000,
+          priceMax: null,
+          priceUnit: 'PER_EVENT',
+          travelRadiusKm: 0,
+          onlineOnly: true,
+          eventTypes: ['Corporate', 'School/College', 'Community'],
+          groupSize: 'Solo',
+          duration: '2-4 hours',
+          sampleLinks: [
+            {
+              host: 'VIMEO',
+              originalUrl: 'https://vimeo.com/123456789',
+              embedUrl: 'https://player.vimeo.com/video/123456789?dnt=1',
+              title: 'Inclusive Summit Hosting Reel',
+            },
+          ],
+          city: 'Lucknow',
+          state: 'Uttar Pradesh',
+        },
+        {
+          sellerId: meeraId,
+          type: 'SERVICE',
+          categoryKey: 'SERVICE:Dancing',
+          title: 'Rajasthani Folk & Inclusive Dance Showcase',
+          description: 'Choreographed cultural folk performance troupe celebrating Rajasthani heritage.',
+          tags: ['folk dance', 'cultural', 'performance'],
+          priceMode: 'PUBLIC_FIXED',
+          priceMin: 18000,
+          priceMax: null,
+          priceUnit: 'PER_EVENT',
+          travelRadiusKm: 300,
+          onlineOnly: false,
+          eventTypes: ['Wedding', 'Corporate', 'Community'],
+          groupSize: '4-6 performers',
+          duration: '45 mins',
+          sampleLinks: [
+            {
+              host: 'YOUTUBE',
+              originalUrl: 'https://youtu.be/dQw4w9WgXcQ',
+              embedUrl: 'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?rel=0',
+              title: 'Folk Dance Stage Highlights',
+            },
+          ],
+          city: 'Jaipur',
+          state: 'Rajasthan',
+        },
+      ];
+
+      for (const l of seedListings) {
+        const catId = categoryIds.get(l.categoryKey);
+        if (!catId) continue;
+
+        const mediaId = crypto.randomUUID();
+        await pool.query(
+          `INSERT INTO media_assets (media_id, owner_id, kind, object_key, mime_type, byte_size, alt_text, suggested_alt_text, sort_order)
+           VALUES ($1, $2, 'LISTING', $3, 'image/png', 128, $4, $4, 0)`,
+          [mediaId, l.sellerId, `${l.sellerId}/listing/${mediaId}`, `${l.title} preview image`],
+        );
+
+        const ins = await pool.query<{ listing_id: string }>(
+          `INSERT INTO listings (
+             seller_id, type, category_id, title, description, tags, status,
+             price_mode, price_min, price_max, price_unit,
+             moq, lead_time_days, shipping_scope, corporate_bulk_available, customization_available, bulk_capacity_per_month, fssai_number,
+             travel_radius_km, online_only, event_types, group_size_range, duration_range, sample_links,
+             city, state
+           ) VALUES (
+             $1,$2,$3,$4,$5,$6,'ACTIVE',
+             $7,$8,$9,$10,
+             $11,$12,$13,$14,$15,$16,$17,
+             $18,$19,$20,$21,$22,$23::jsonb,
+             $24,$25
+           ) RETURNING listing_id`,
+          [
+            l.sellerId,
+            l.type,
+            catId,
+            l.title,
+            l.description,
+            l.tags,
+            l.priceMode,
+            l.priceMin,
+            l.priceMax,
+            l.priceUnit,
+            l.moq ?? null,
+            l.leadTimeDays ?? null,
+            l.shippingScope ?? null,
+            l.corporateBulk ?? false,
+            l.customization ?? false,
+            l.bulkCapacity ?? null,
+            l.fssai ?? null,
+            l.travelRadiusKm ?? null,
+            l.onlineOnly ?? false,
+            l.eventTypes ?? [],
+            l.groupSize ?? null,
+            l.duration ?? null,
+            JSON.stringify(l.sampleLinks ?? []),
+            l.city,
+            l.state,
+          ],
+        );
+        if (ins.rows[0]) {
+          await pool.query(
+            'INSERT INTO listing_images (listing_id, media_id, sort_order) VALUES ($1, $2, 0)',
+            [ins.rows[0].listing_id, mediaId],
+          );
+        }
+      }
+    }
+
+    console.log('Seeded Admin, Buyer, Sellers (all 6 states), 3 Phase 3 profiles, and Phase 4 categories/listings.');
   } finally {
     await pool.end();
   }

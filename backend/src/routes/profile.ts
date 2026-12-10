@@ -18,6 +18,14 @@ import {
 } from '../media/embeds.js';
 import { devContentScreener, type ContentModerationScreener } from '../moderation/screen.js';
 import { getStorageObject, putStorageObject, type StorageAdapter } from '../storage/adapter.js';
+import {
+  canSee,
+  formatPriceLabel,
+  resolveViewerRole,
+  type ContactVisibility,
+  type PriceMode,
+  type PriceUnit,
+} from '../privacy/engine.js';
 
 export const MAX_GALLERY_IMAGES = 30;
 export const MAX_PROFILE_EMBEDS = 10;
@@ -54,7 +62,7 @@ const slugSchema = z.object({
 });
 
 const uploadImageSchema = z.object({
-  kind: z.enum(['COVER', 'PHOTO', 'GALLERY']),
+  kind: z.enum(['COVER', 'PHOTO', 'GALLERY', 'LISTING']),
   fileName: z.string().max(160).optional(),
   altText: z.string().trim().max(250).optional(),
   fileBase64: z.string().min(1),
@@ -797,12 +805,17 @@ export function createProfileRouter(deps: ProfileRouterDeps): Router {
       "SELECT COUNT(*)::text AS count FROM profile_embeds WHERE seller_id = $1 AND status = 'ACTIVE'",
       [sellerId],
     );
+    const listingCountRes = await pool.query<{ count: string }>(
+      "SELECT COUNT(*)::text AS count FROM listings WHERE seller_id = $1 AND status = 'ACTIVE'",
+      [sellerId],
+    );
     const portfolioCount = galleryCount + Number(embedRes.rows[0]?.count ?? 0);
-    if (portfolioCount < MIN_PORTFOLIO_ITEMS_TO_PUBLISH) {
+    const activeListingCount = Number(listingCountRes.rows[0]?.count ?? 0);
+    if (portfolioCount < MIN_PORTFOLIO_ITEMS_TO_PUBLISH && activeListingCount < 1) {
       res.status(400).json({
         error: {
           code: 'MIN_PORTFOLIO_REQUIRED',
-          message: `Add at least ${MIN_PORTFOLIO_ITEMS_TO_PUBLISH} portfolio items (gallery images or audio/video links) before publishing.`,
+          message: `Add at least ${MIN_PORTFOLIO_ITEMS_TO_PUBLISH} portfolio items or 1 active listing before publishing.`,
         },
       });
       return;
@@ -959,16 +972,37 @@ export function createProfileRouter(deps: ProfileRouterDeps): Router {
       [sp.seller_id],
     );
 
+    const listingsRes = await pool.query<{
+      listing_id: string;
+      type: 'PRODUCT' | 'SERVICE';
+      title: string;
+      price_mode: PriceMode;
+      price_min: string | null;
+      price_max: string | null;
+      price_unit: PriceUnit | null;
+      city: string;
+      state: string;
+    }>(
+      `SELECT listing_id, type, title, price_mode, price_min, price_max, price_unit, city, state
+       FROM listings
+       WHERE seller_id = $1 AND status = 'ACTIVE'
+       ORDER BY updated_at DESC
+       LIMIT 50`,
+      [sp.seller_id],
+    );
+
     const gallery = mediaRes.rows.filter((m) => m.kind === 'GALLERY');
     const activeEmbedCount = embedsRes.rows.filter((e) => e.status === 'ACTIVE').length;
     const portfolioCount = gallery.length + activeEmbedCount;
+    const activeListingCount = listingsRes.rows.length;
 
-    const isOwner = req.authUser?.userId === sp.seller_id;
-    const isAdmin = req.authUser?.role === 'ADMIN';
+    const viewer = resolveViewerRole(req.authUser, sp.seller_id);
+    const isOwner = viewer === 'SELLER_OWNER';
+    const isAdmin = viewer === 'ADMIN';
     const isPubliclyVisible =
       sp.verification_state === 'APPROVED' &&
       Boolean(sp.published_at) &&
-      portfolioCount >= MIN_PORTFOLIO_ITEMS_TO_PUBLISH;
+      (portfolioCount >= MIN_PORTFOLIO_ITEMS_TO_PUBLISH || activeListingCount >= 1);
 
     if (!isPubliclyVisible && !isOwner && !isAdmin) {
       res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Seller profile not found.' } });
@@ -999,9 +1033,9 @@ export function createProfileRouter(deps: ProfileRouterDeps): Router {
 
     const coverAsset = mediaRes.rows.find((m) => m.media_id === sp.cover_image_id);
     const photoAsset = mediaRes.rows.find((m) => m.media_id === sp.photo_id);
-    const canViewContact =
-      sp.contact_visibility === 'PUBLIC_TO_LOGGED_IN' &&
-      (req.authUser.role === 'BUYER' || req.authUser.role === 'ADMIN' || isOwner);
+    const canViewContact = canSee(viewer, 'contact_fields', {
+      contactVisibility: sp.contact_visibility as ContactVisibility,
+    });
 
     res.json({
       isLimitedCard: false,
@@ -1036,6 +1070,20 @@ export function createProfileRouter(deps: ProfileRouterDeps): Router {
         transcriptUrl: e.transcript_url,
         description: e.description,
         status: e.status,
+      })),
+      listings: listingsRes.rows.map((l) => ({
+        listingId: l.listing_id,
+        type: l.type,
+        title: l.title,
+        priceMode: l.price_mode,
+        priceLabel: formatPriceLabel(
+          l.price_mode,
+          l.price_mode === 'MASKED' || l.price_min === null ? null : Number(l.price_min),
+          l.price_mode === 'MASKED' || l.price_max === null ? null : Number(l.price_max),
+          l.price_mode === 'MASKED' ? null : l.price_unit,
+        ),
+        city: l.city,
+        state: l.state,
       })),
       contactVisibility: sp.contact_visibility,
       canViewContact,
@@ -1079,9 +1127,8 @@ export function createProfileRouter(deps: ProfileRouterDeps): Router {
       return;
     }
 
-    const isOwner = req.authUser.userId === sp.seller_id;
-    const isBuyerOrAdmin = req.authUser.role === 'BUYER' || req.authUser.role === 'ADMIN';
-    if (!isOwner && (!isBuyerOrAdmin || sp.contact_visibility !== 'PUBLIC_TO_LOGGED_IN')) {
+    const viewer = resolveViewerRole(req.authUser, sp.seller_id);
+    if (!canSee(viewer, 'contact_fields', { contactVisibility: sp.contact_visibility as ContactVisibility })) {
       res.status(403).json({
         error: {
           code: 'CONTACT_GATED',
