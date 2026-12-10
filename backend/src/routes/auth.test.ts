@@ -177,4 +177,51 @@ describe('Restored Auth Routes (merge 7aa90a8 regression fixes)', () => {
     expect(res.body.displayName).toBe('Rohan Artisan');
     expect(res.body.verificationState).toBe('DRAFT');
   });
+
+  it('POST /api/auth/register/buyer consumes OTP once and marks channel verified', async () => {
+    const queries: string[] = [];
+    const mockPool = {
+      query: vi.fn(async (sql: string) => {
+        queries.push(sql);
+        if (sql.includes('FROM otp_challenges')) {
+          return {
+            rows: [
+              {
+                challenge_id: 'otp-1',
+                code_hash: hashToken('123456'),
+                attempts: 0,
+                locked_until: null,
+                expires_at: new Date(Date.now() + 60_000),
+                consumed_at: null,
+              },
+            ],
+          };
+        }
+        if (sql.includes('SELECT 1 FROM users')) {
+          return { rows: [] };
+        }
+        return { rows: [] };
+      }),
+    } as unknown as Pool;
+
+    const app = createApp({ pool: mockPool, storage: createMemoryStorageAdapter(), jwtSecret: JWT_SECRET });
+    const captchaRes = await request(app).get('/api/auth/captcha');
+    const answer = String(captchaRes.body.promptParams.a + captchaRes.body.promptParams.b);
+
+    const res = await request(app).post('/api/auth/register/buyer').send({
+      displayName: 'Test Buyer',
+      mobile: '9876543210',
+      buyerType: 'INDIVIDUAL',
+      city: 'Jaipur',
+      state: 'Rajasthan',
+      otpCode: '123456',
+      captchaId: captchaRes.body.challengeId,
+      captchaAnswer: answer,
+      consent: { account: true },
+    });
+    expect(res.status).toBe(201);
+    expect(res.body.accessToken).toBeTruthy();
+    const consumeCalls = queries.filter((q) => q.includes('UPDATE otp_challenges SET consumed_at = NOW()'));
+    expect(consumeCalls).toHaveLength(1);
+  });
 });

@@ -456,6 +456,7 @@ export default function SellerProfileEditorPage() {
             <option value="PUBLIC_TO_LOGGED_IN">{t('profile.visibilityPublic')}</option>
           </select>
           <small>{t('profile.contactVisibilityHelp')}</small>
+          <small>{t('inquiries.publicToGatedPolicy')}</small>
         </div>
         <div className="field">
           <label htmlFor="prof-phone">{t('profile.contactPhone')}</label>

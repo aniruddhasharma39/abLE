@@ -8,6 +8,8 @@ interface OutboxMsg {
   to: string;
   subject?: string;
   body: string;
+  textBody?: string;
+  htmlBody?: string;
   createdAt: string;
 }
 
@@ -33,7 +35,8 @@ export default function DevOutboxPage() {
               <h2>{m.channel}</h2>
               <p>{m.to}</p>
               {m.subject && <p>{m.subject}</p>}
-              <p>{m.body}</p>
+              <p>{m.textBody ?? m.body}</p>
+              {m.htmlBody && <p><small>Accessible HTML + plain-text part included</small></p>}
             </article>
           ))}
         </div>

@@ -57,6 +57,9 @@ const DevOutboxPage = lazy(() => import('./pages/DevOutboxPage'));
 const SellerVerificationPage = lazy(() => import('./pages/SellerVerificationPage'));
 const SellerProfileEditorPage = lazy(() => import('./pages/SellerProfileEditorPage'));
 const SellerListingsPage = lazy(() => import('./pages/SellerListingsPage'));
+const SellerInquiriesPage = lazy(() => import('./pages/SellerInquiriesPage'));
+const BuyerInquiriesPage = lazy(() => import('./pages/BuyerInquiriesPage'));
+const NotificationSettingsPage = lazy(() => import('./pages/NotificationSettingsPage'));
 const SearchPage = lazy(() => import('./pages/SearchPage'));
 const PublicSellerProfilePage = lazy(() => import('./pages/PublicSellerProfilePage'));
 const ListingDetailPage = lazy(() => import('./pages/ListingDetailPage'));
@@ -162,6 +165,9 @@ export function AppShell() {
             <Link to="/login">{t('nav.login')}</Link>
             <Link to="/seller/profile">{t('nav.sellerProfile')}</Link>
             <Link to="/seller/listings">{t('nav.sellerListings')}</Link>
+            <Link to="/seller/inquiries">{t('nav.sellerInquiries')}</Link>
+            <Link to="/buyer/inquiries">{t('nav.buyerInquiries')}</Link>
+            <Link to="/settings/notifications">{t('nav.notificationSettings')}</Link>
             <Link to="/settings/consent">{t('nav.consentSettings')}</Link>
             {import.meta.env.DEV && <Link to="/dev/outbox">{t('nav.devOutbox')}</Link>}
           </div>
@@ -208,6 +214,23 @@ export function AppShell() {
             <Route path="/forgot-password" element={<ForgotPasswordPage />} />
             <Route path="/reset-password" element={<ResetPasswordPage />} />
             <Route path="/settings/consent" element={<ConsentSettingsPage />} />
+            <Route path="/settings/notifications" element={<NotificationSettingsPage />} />
+            <Route
+              path="/buyer/inquiries"
+              element={
+                <RequireCapability capability="submit_inquiry">
+                  <BuyerInquiriesPage />
+                </RequireCapability>
+              }
+            />
+            <Route
+              path="/seller/inquiries"
+              element={
+                <RequireCapability capability="manage_listing">
+                  <SellerInquiriesPage />
+                </RequireCapability>
+              }
+            />
             <Route
               path="/seller/verification"
               element={

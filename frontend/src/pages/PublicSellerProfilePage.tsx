@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { apiFetch } from '../api/client';
+import { InquiryForm } from '../components/InquiryForm';
 
 interface PublicProfileData {
   isLimitedCard: boolean;
@@ -265,6 +266,8 @@ export default function PublicSellerProfilePage() {
           <p>{t('publicProfile.contactGatedNote')}</p>
         )}
       </section>
+
+      <InquiryForm sellerId={profile.sellerId} />
     </section>
   );
 }

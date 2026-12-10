@@ -14,6 +14,7 @@ import { createUdidRouter } from './routes/udid.js';
 import { createProfileRouter } from './routes/profile.js';
 import { createCatalogueRouter } from './routes/catalogue.js';
 import { createSearchRouter } from './routes/search.js';
+import { createInquiriesRouter } from './routes/inquiries.js';
 
 export interface AppDeps {
   pool: Pool;
@@ -95,6 +96,14 @@ export function createApp(deps: AppDeps) {
     '/api',
     createCatalogueRouter({
       pool: deps.pool,
+    }),
+  );
+  app.use(
+    '/api',
+    createInquiriesRouter({
+      pool: deps.pool,
+      notifications,
+      nodeEnv,
     }),
   );
   app.use(

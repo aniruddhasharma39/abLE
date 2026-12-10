@@ -583,8 +583,273 @@ async function main() {
       }
     }
 
+    // Phase 6 seed: Corporate buyer + inquiries in all 5 states (SUBMITTED, ACCEPTED, DECLINED, EXPIRED, REPORTED)
+    const corpHash = await hashPassword('BuyerPassword123!');
+    await pool.query(
+      `INSERT INTO users (role, email, email_verified, mobile, mobile_verified, password_hash, display_name, buyer_type, org_name, gstin, designation, account_status, preferred_language, city, state)
+       VALUES ('BUYER', 'corporate-buyer@divyang-marketplace.local', TRUE, '+919811112222', TRUE, $1, 'Vikram Procurement', 'CORPORATE', 'Naya Horizons CSR Ltd', '27AAACN1234F1Z5', 'CSR Head', 'ACTIVE', 'en', 'Mumbai', 'Maharashtra')
+       ON CONFLICT (email) DO UPDATE SET password_hash = EXCLUDED.password_hash`,
+      [corpHash],
+    );
+    await pool.query(
+      "UPDATE users SET mobile = COALESCE(mobile, '+919811110000'), mobile_verified = TRUE WHERE email = 'buyer@divyang-marketplace.local'",
+    );
+
+    const buyerRes = await pool.query<{ user_id: string; email: string }>(
+      "SELECT user_id, email FROM users WHERE email IN ('buyer@divyang-marketplace.local', 'corporate-buyer@divyang-marketplace.local')",
+    );
+    const indBuyerId = buyerRes.rows.find((r) => r.email === 'buyer@divyang-marketplace.local')?.user_id;
+    const corpBuyerId = buyerRes.rows.find((r) => r.email === 'corporate-buyer@divyang-marketplace.local')?.user_id;
+
+    if (meeraId && arjunId && kavitaId && indBuyerId && corpBuyerId) {
+      await pool.query('DELETE FROM inquiries WHERE buyer_id IN ($1, $2)', [indBuyerId, corpBuyerId]);
+      const listingRes = await pool.query<{ listing_id: string; seller_id: string }>(
+        'SELECT listing_id, seller_id FROM listings WHERE seller_id IN ($1, $2, $3) LIMIT 3',
+        [meeraId, arjunId, kavitaId],
+      );
+      const listingForSeller = new Map(listingRes.rows.map((r) => [r.seller_id, r.listing_id]));
+
+      const buyerSnapshot = encryptUdid(
+        JSON.stringify({ name: 'Asha Buyer', mobile: '+919811110000', email: 'buyer@divyang-marketplace.local' }),
+      );
+      const corpSnapshot = encryptUdid(
+        JSON.stringify({
+          name: 'Vikram Procurement',
+          mobile: '+919811112222',
+          email: 'corporate-buyer@divyang-marketplace.local',
+        }),
+      );
+
+      const seedInquiries: Array<{
+        buyerId: string;
+        sellerId: string;
+        needType: 'INDIVIDUAL' | 'CORPORATE';
+        state: 'SUBMITTED' | 'ACCEPTED' | 'DECLINED' | 'EXPIRED' | 'REPORTED';
+        snapshot: string;
+        message: string;
+        orgName?: string;
+        designation?: string;
+        declineReason?: string;
+      }> = [
+        {
+          buyerId: corpBuyerId,
+          sellerId: arjunId,
+          needType: 'CORPORATE',
+          state: 'SUBMITTED',
+          snapshot: corpSnapshot,
+          orgName: 'Naya Horizons CSR Ltd',
+          designation: 'CSR Head',
+          message: 'Looking for a 60-minute classical sitar recital for our annual inclusion summit in Mumbai next month.',
+        },
+        {
+          buyerId: indBuyerId,
+          sellerId: kavitaId,
+          needType: 'INDIVIDUAL',
+          state: 'ACCEPTED',
+          snapshot: buyerSnapshot,
+          message: 'Interested in ordering 25 custom Braille greeting cards for a family milestone celebration.',
+        },
+        {
+          buyerId: indBuyerId,
+          sellerId: meeraId,
+          needType: 'INDIVIDUAL',
+          state: 'DECLINED',
+          snapshot: buyerSnapshot,
+          declineReason: 'SCHEDULE_FULL',
+          message: 'Would like 40 custom ceramic tealight holders with gold borders by Friday.',
+        },
+        {
+          buyerId: corpBuyerId,
+          sellerId: kavitaId,
+          needType: 'CORPORATE',
+          state: 'EXPIRED',
+          snapshot: corpSnapshot,
+          orgName: 'Naya Horizons CSR Ltd',
+          designation: 'CSR Head',
+          message: 'Requesting quote for 200 inclusive corporate welcome kits for new hires.',
+        },
+        {
+          buyerId: indBuyerId,
+          sellerId: arjunId,
+          needType: 'INDIVIDUAL',
+          state: 'REPORTED',
+          snapshot: buyerSnapshot,
+          message: 'Sample reported inquiry entry retained for moderation audit verification.',
+        },
+      ];
+
+      for (const inq of seedInquiries) {
+        const inqId = crypto.randomUUID();
+        const isAccepted = inq.state === 'ACCEPTED';
+        const isExpired = inq.state === 'EXPIRED';
+        await pool.query(
+          `INSERT INTO inquiries (
+             inquiry_id, buyer_id, seller_id, listing_id, need_type, quantity, location_city, location_state,
+             budget_inr, message, preferred_channel, org_name, designation, buyer_contact_snapshot_enc,
+             state, decline_reason, revealed_channels, responded_at, contact_revealed_at, expires_at
+           ) VALUES (
+             $1,$2,$3,$4,$5,10,'Jaipur','Rajasthan',
+             15000,$6,'email',$7,$8,$9,
+             $10::inquiry_state,$11,$12,
+             CASE WHEN $10::text <> 'SUBMITTED' THEN NOW() ELSE NULL END,
+             CASE WHEN $13 THEN NOW() ELSE NULL END,
+             CASE WHEN $14 THEN NOW() - INTERVAL '1 day' ELSE NOW() + INTERVAL '7 days' END
+           )`,
+          [
+            inqId,
+            inq.buyerId,
+            inq.sellerId,
+            listingForSeller.get(inq.sellerId) ?? null,
+            inq.needType,
+            inq.message,
+            inq.orgName ?? null,
+            inq.designation ?? null,
+            inq.snapshot,
+            inq.state,
+            inq.declineReason ?? null,
+            isAccepted ? ['phone', 'email'] : [],
+            isAccepted,
+            isExpired,
+          ],
+        );
+        if (isAccepted) {
+          await pool.query(
+            'INSERT INTO contact_reveal_events (inquiry_id, buyer_id, seller_id, channels) VALUES ($1, $2, $3, $4)',
+            [inqId, inq.buyerId, inq.sellerId, ['phone', 'email']],
+          );
+        }
+      }
+    }
+
+    // Phase 7 seed: Reviewer & Moderator admins + Reports in every state/priority across 7/30/90d
+    await pool.query("UPDATE users SET admin_scope = 'SUPER_ADMIN' WHERE email = 'admin@divyang-marketplace.local'");
+    const adminPwdHash = await hashPassword('AdminPassword123!');
+    const scopedAdmins = [
+      { email: 'reviewer@divyang-marketplace.local', name: 'UDID Reviewer', scope: 'REVIEWER' },
+      { email: 'moderator@divyang-marketplace.local', name: 'Trust Moderator', scope: 'MODERATOR' },
+    ] as const;
+    for (const adm of scopedAdmins) {
+      await pool.query(
+        `INSERT INTO users (role, admin_scope, email, email_verified, password_hash, display_name, account_status, preferred_language, mfa_secret_enc, city, state)
+         VALUES ('ADMIN', $1, $2, TRUE, $3, $4, 'ACTIVE', 'en', $5, 'Delhi', 'Delhi')
+         ON CONFLICT (email) DO UPDATE SET admin_scope = EXCLUDED.admin_scope, password_hash = EXCLUDED.password_hash`,
+        [adm.scope, adm.email, adminPwdHash, adm.name, ADMIN_TOTP_SECRET],
+      );
+    }
+
+    const adminUsersRes = await pool.query<{ user_id: string; email: string }>(
+      "SELECT user_id, email FROM users WHERE email IN ('admin@divyang-marketplace.local', 'moderator@divyang-marketplace.local')",
+    );
+    const superAdminId = adminUsersRes.rows.find((r) => r.email === 'admin@divyang-marketplace.local')?.user_id;
+    const modAdminId = adminUsersRes.rows.find((r) => r.email === 'moderator@divyang-marketplace.local')?.user_id;
+
+    if (indBuyerId && corpBuyerId && meeraId && arjunId && superAdminId && modAdminId) {
+      await pool.query("DELETE FROM reports WHERE reference_code LIKE 'RPT-SEED-%'");
+      const seedReports = [
+        {
+          ref: 'RPT-SEED-01',
+          reporterId: indBuyerId,
+          targetType: 'LISTING',
+          targetId: meeraId,
+          reason: 'FRAUD',
+          priority: 'P1',
+          status: 'OPEN',
+          daysAgo: 2,
+          note: 'Suspicious pricing mismatch reported for review.',
+          decidedBy: null,
+          actionTaken: null,
+        },
+        {
+          ref: 'RPT-SEED-02',
+          reporterId: corpBuyerId,
+          targetType: 'INQUIRY',
+          targetId: arjunId,
+          reason: 'ABUSIVE',
+          priority: 'P1',
+          status: 'IN_REVIEW',
+          daysAgo: 1,
+          note: 'Abusive language flagged during review.',
+          decidedBy: null,
+          actionTaken: null,
+        },
+        {
+          ref: 'RPT-SEED-03',
+          reporterId: indBuyerId,
+          targetType: 'PROFILE',
+          targetId: arjunId,
+          reason: 'SPAM',
+          priority: 'P2',
+          status: 'ACTIONED',
+          daysAgo: 12,
+          note: 'Repeated promotional text removed after warning.',
+          decidedBy: modAdminId,
+          actionTaken: 'WARN',
+        },
+        {
+          ref: 'RPT-SEED-04',
+          reporterId: corpBuyerId,
+          targetType: 'USER',
+          targetId: meeraId,
+          reason: 'OTHER',
+          priority: 'P2',
+          status: 'DISMISSED',
+          daysAgo: 25,
+          note: 'Verified no policy violation occurred.',
+          decidedBy: modAdminId,
+          actionTaken: 'DISMISS',
+        },
+        {
+          ref: 'RPT-SEED-05',
+          reporterId: indBuyerId,
+          targetType: 'USER',
+          targetId: arjunId,
+          reason: 'FAKE_DISABILITY_CLAIM',
+          priority: 'P1',
+          status: 'APPEALED',
+          daysAgo: 40,
+          note: 'Seller submitted supporting UDID clarification for appeal.',
+          decidedBy: modAdminId,
+          actionTaken: 'WARN',
+        },
+      ] as const;
+
+      for (const r of seedReports) {
+        const openedAt = new Date(Date.now() - r.daysAgo * 86400_000).toISOString();
+        const resolvedAt =
+          r.status === 'ACTIONED' || r.status === 'DISMISSED'
+            ? new Date(Date.now() - (r.daysAgo - 1) * 86400_000).toISOString()
+            : null;
+        await pool.query(
+          `INSERT INTO reports (
+             reference_code, reporter_id, target_type, target_id, reason_code, note,
+             priority, status, assigned_admin_id, action_taken, resolution_note, decided_by_admin_id,
+             appeal_note, appealed_at, opened_at, first_response_at, resolved_at
+           ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)`,
+          [
+            r.ref,
+            r.reporterId,
+            r.targetType,
+            r.targetId,
+            r.reason,
+            r.note,
+            r.priority,
+            r.status,
+            modAdminId,
+            r.actionTaken,
+            r.actionTaken ? `Seeded resolution: ${r.note}` : null,
+            r.decidedBy,
+            r.status === 'APPEALED' ? 'Requesting second-reviewer check of documentation.' : null,
+            r.status === 'APPEALED' ? new Date().toISOString() : null,
+            openedAt,
+            r.status !== 'OPEN' ? openedAt : null,
+            resolvedAt,
+          ],
+        );
+      }
+    }
+
     const indexedCount = await rebuildSearchIndex(pool);
-    console.log(`Seeded Admin, Buyer, Sellers (all 6 states), 3 Phase 3 profiles, Phase 4 categories/listings, and indexed ${indexedCount} listings.`);
+    console.log(`Seeded Admin roles, Buyers, Sellers, Phase 3-7 records, and indexed ${indexedCount} listings.`);
   } finally {
     await pool.end();
   }

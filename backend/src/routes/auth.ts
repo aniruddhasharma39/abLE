@@ -171,15 +171,6 @@ export function createAuthRouter(deps: AuthRouterDeps): Router {
       return;
     }
 
-    if (data.otpCode) {
-      const otpTarget = (data.mobile ?? data.email)!;
-      const otpResult = await verifyAndConsumeOtp(pool, otpTarget, data.otpCode);
-      if (!otpResult.ok) {
-        res.status(otpResult.status).json({ error: { code: otpResult.code, message: otpResult.message } });
-        return;
-      }
-    }
-
     let otpVerifiedChannel: 'mobile' | 'email' | null = null;
     if (data.otpCode) {
       const otpTarget = (data.mobile ?? data.email)!;
@@ -305,6 +296,7 @@ export function createAuthRouter(deps: AuthRouterDeps): Router {
       return;
     }
 
+    let otpVerifiedChannel: 'mobile' | 'email' | null = null;
     if (data.otpCode) {
       const otpTarget = (data.mobile ?? data.email)!;
       const otpResult = await verifyAndConsumeOtp(pool, otpTarget, data.otpCode);
@@ -312,6 +304,7 @@ export function createAuthRouter(deps: AuthRouterDeps): Router {
         res.status(otpResult.status).json({ error: { code: otpResult.code, message: otpResult.message } });
         return;
       }
+      otpVerifiedChannel = data.mobile ? 'mobile' : 'email';
     }
 
     let passwordHash: string | null = null;
@@ -338,12 +331,14 @@ export function createAuthRouter(deps: AuthRouterDeps): Router {
     const userId = crypto.randomUUID();
     try {
       await pool.query(
-        `INSERT INTO users (user_id, role, email, mobile, password_hash, display_name, dob, gender, city, state, consent_version, consent_at)
-         VALUES ($1, 'SELLER', $2, $3, $4, $5, $6, $7, $8, $9, $10, NOW())`,
+        `INSERT INTO users (user_id, role, email, email_verified, mobile, mobile_verified, password_hash, display_name, dob, gender, city, state, consent_version, consent_at)
+         VALUES ($1, 'SELLER', $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, NOW())`,
         [
           userId,
           data.email ?? null,
+          otpVerifiedChannel === 'email',
           data.mobile ?? null,
+          otpVerifiedChannel === 'mobile',
           passwordHash,
           data.displayName,
           data.dob,

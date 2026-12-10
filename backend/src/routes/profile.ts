@@ -274,11 +274,12 @@ export function createProfileRouter(deps: ProfileRouterDeps): Router {
     const sellerId = req.authUser.userId;
     const data = parsed.data;
 
-    const currentRes = await pool.query<{ published_at: string | null }>(
-      'SELECT published_at FROM seller_profiles WHERE seller_id = $1',
+    const currentRes = await pool.query<{ published_at: string | null; contact_visibility: string }>(
+      'SELECT published_at, contact_visibility FROM seller_profiles WHERE seller_id = $1',
       [sellerId],
     );
     const isAlreadyPublished = Boolean(currentRes.rows[0]?.published_at);
+    const prevContactVis = currentRes.rows[0]?.contact_visibility;
 
     // Automated screening for name, headline, bio (FR-PROF-07)
     const screenResult = await screener.screenTextFields({
@@ -409,6 +410,14 @@ export function createProfileRouter(deps: ProfileRouterDeps): Router {
       targetId: sellerId,
       requestId: req.requestId ?? null,
     });
+    if (prevContactVis === 'PUBLIC_TO_LOGGED_IN' && data.contactVisibility === 'GATED') {
+      await pool.query(
+        `UPDATE inquiries
+         SET reveal_access_until = COALESCE(reveal_access_until, NOW() + INTERVAL '90 days')
+         WHERE seller_id = $1 AND state = 'ACCEPTED'`,
+        [sellerId],
+      ).catch(() => {});
+    }
     await syncSellerInSearchIndex(pool, sellerId).catch(() => {});
 
     res.json({ saved: true, pendingModeration: false });
@@ -1036,8 +1045,27 @@ export function createProfileRouter(deps: ProfileRouterDeps): Router {
 
     const coverAsset = mediaRes.rows.find((m) => m.media_id === sp.cover_image_id);
     const photoAsset = mediaRes.rows.find((m) => m.media_id === sp.photo_id);
+
+    let inquiryAccepted = false;
+    if (viewer === 'BUYER') {
+      const accRes = await pool.query<{ inquiry_id: string }>(
+        `SELECT i.inquiry_id
+         FROM inquiries i
+         LEFT JOIN contact_reveal_events cre ON cre.inquiry_id = i.inquiry_id
+         WHERE i.buyer_id = $1
+           AND i.seller_id = $2
+           AND i.state = 'ACCEPTED'
+           AND cre.revoked_at IS NULL
+           AND (i.reveal_access_until IS NULL OR i.reveal_access_until > NOW())
+         LIMIT 1`,
+        [req.authUser.userId, sp.seller_id],
+      ).catch(() => ({ rows: [] }));
+      inquiryAccepted = accRes.rows.length > 0;
+    }
+
     const canViewContact = canSee(viewer, 'contact_fields', {
       contactVisibility: sp.contact_visibility as ContactVisibility,
+      inquiryAccepted,
     });
 
     res.json({
@@ -1131,7 +1159,29 @@ export function createProfileRouter(deps: ProfileRouterDeps): Router {
     }
 
     const viewer = resolveViewerRole(req.authUser, sp.seller_id);
-    if (!canSee(viewer, 'contact_fields', { contactVisibility: sp.contact_visibility as ContactVisibility })) {
+    let inquiryAccepted = false;
+    let revealedChannels: string[] | null = null;
+    if (viewer === 'BUYER') {
+      const accRes = await pool.query<{ revealed_channels: string[] | null }>(
+        `SELECT i.revealed_channels
+         FROM inquiries i
+         LEFT JOIN contact_reveal_events cre ON cre.inquiry_id = i.inquiry_id
+         WHERE i.buyer_id = $1
+           AND i.seller_id = $2
+           AND i.state = 'ACCEPTED'
+           AND cre.revoked_at IS NULL
+           AND (i.reveal_access_until IS NULL OR i.reveal_access_until > NOW())
+         ORDER BY i.contact_revealed_at DESC NULLS LAST
+         LIMIT 1`,
+        [req.authUser.userId, sp.seller_id],
+      ).catch(() => ({ rows: [] as Array<{ revealed_channels: string[] | null }> }));
+      if (accRes.rows.length > 0) {
+        inquiryAccepted = true;
+        revealedChannels = accRes.rows[0]?.revealed_channels ?? null;
+      }
+    }
+
+    if (!canSee(viewer, 'contact_fields', { contactVisibility: sp.contact_visibility as ContactVisibility, inquiryAccepted })) {
       res.status(403).json({
         error: {
           code: 'CONTACT_GATED',
@@ -1141,11 +1191,19 @@ export function createProfileRouter(deps: ProfileRouterDeps): Router {
       return;
     }
 
-    res.json({
-      phone: decryptOptional(sp.contact_phone_enc),
-      email: decryptOptional(sp.contact_email_enc),
-      whatsapp: decryptOptional(sp.contact_whatsapp_enc),
-    });
+    const phone = decryptOptional(sp.contact_phone_enc);
+    const email = decryptOptional(sp.contact_email_enc);
+    const whatsapp = decryptOptional(sp.contact_whatsapp_enc);
+    if (viewer === 'BUYER' && sp.contact_visibility === 'GATED' && revealedChannels) {
+      res.json({
+        phone: revealedChannels.includes('phone') ? phone : null,
+        email: revealedChannels.includes('email') ? email : null,
+        whatsapp: revealedChannels.includes('whatsapp') ? whatsapp : null,
+      });
+      return;
+    }
+
+    res.json({ phone, email, whatsapp });
   });
 
   return router;

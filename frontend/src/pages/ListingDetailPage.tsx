@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { apiFetch } from '../api/client';
 import { Disclaimer } from '../components/Disclaimer';
+import { InquiryForm } from '../components/InquiryForm';
 
 interface ListingDetailDto {
   listingId: string;
@@ -150,6 +151,14 @@ export default function ListingDetailPage() {
           </div>
         )}
       </div>
+
+      {!listing.isLimitedCard && (
+        <InquiryForm
+          sellerId={listing.sellerId}
+          listingId={listing.listingId}
+          listingType={listing.type}
+        />
+      )}
 
       <div style={{ marginTop: '16px' }}>
         <Disclaimer />
