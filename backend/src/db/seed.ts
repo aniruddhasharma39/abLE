@@ -6,7 +6,7 @@ import { hashPassword } from '../auth/password.js';
 import { encryptUdid } from '../udid/crypto.js';
 import { rebuildSearchIndex } from '../search/service.js';
 
-const ADMIN_TOTP_SECRET = 'JBSWY3DPEHPK3PXP';
+const ADMIN_TOTP_SECRET = 'JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP';
 
 const SEED_USERS = [
   {
@@ -48,7 +48,7 @@ async function main() {
       const res = await pool.query<{ user_id: string }>(
         `INSERT INTO users (role, email, email_verified, password_hash, display_name, buyer_type, account_status, preferred_language, mfa_secret_enc, city, state)
          VALUES ($1, $2, TRUE, $3, $4, $5, 'ACTIVE', 'en', $6, 'Jaipur', 'Rajasthan')
-         ON CONFLICT (email) DO UPDATE SET password_hash = EXCLUDED.password_hash
+         ON CONFLICT (email) DO UPDATE SET password_hash = EXCLUDED.password_hash, mfa_secret_enc = EXCLUDED.mfa_secret_enc
          RETURNING user_id`,
         [user.role, user.email, passwordHash, user.displayName, user.buyerType, user.mfaSecret],
       );
@@ -76,7 +76,7 @@ async function main() {
       const res = await pool.query<{ user_id: string }>(
         `INSERT INTO users (role, email, email_verified, password_hash, display_name, account_status, preferred_language, city, state)
          VALUES ('SELLER', $1, TRUE, $2, $3, 'ACTIVE', 'en', 'Jaipur', 'Rajasthan')
-         ON CONFLICT (email) DO UPDATE SET password_hash = EXCLUDED.password_hash
+         ON CONFLICT (email) DO UPDATE SET password_hash = EXCLUDED.password_hash, mfa_secret_enc = EXCLUDED.mfa_secret_enc
          RETURNING user_id`,
         [email, passwordHash, `Seller ${state}`],
       );
