@@ -4,6 +4,7 @@ import { loadEnv } from '../config/env.js';
 import { createPool } from './pool.js';
 import { hashPassword } from '../auth/password.js';
 import { encryptUdid } from '../udid/crypto.js';
+import { rebuildSearchIndex } from '../search/service.js';
 
 const ADMIN_TOTP_SECRET = 'JBSWY3DPEHPK3PXP';
 
@@ -582,7 +583,8 @@ async function main() {
       }
     }
 
-    console.log('Seeded Admin, Buyer, Sellers (all 6 states), 3 Phase 3 profiles, and Phase 4 categories/listings.');
+    const indexedCount = await rebuildSearchIndex(pool);
+    console.log(`Seeded Admin, Buyer, Sellers (all 6 states), 3 Phase 3 profiles, Phase 4 categories/listings, and indexed ${indexedCount} listings.`);
   } finally {
     await pool.end();
   }

@@ -4,6 +4,7 @@ import { loadEnv } from '../config/env.js';
 import { createPool } from '../db/pool.js';
 import { transitionSellerState } from '../seller/stateMachine.js';
 import { writeAuditLog } from '../audit/logger.js';
+import { syncSellerInSearchIndex } from '../search/service.js';
 
 export interface ExpiryJobResult {
   expiredCount: number;
@@ -50,6 +51,7 @@ export async function runExpiryJob(pool: Pool, asOf: Date = new Date()): Promise
       beforeState: { verificationState: 'APPROVED' },
       afterState: { verificationState: 'UDID_EXPIRED' },
     });
+    await syncSellerInSearchIndex(pool, row.seller_id).catch(() => {});
     expiredCount++;
   }
 

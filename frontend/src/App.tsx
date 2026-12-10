@@ -57,6 +57,7 @@ const DevOutboxPage = lazy(() => import('./pages/DevOutboxPage'));
 const SellerVerificationPage = lazy(() => import('./pages/SellerVerificationPage'));
 const SellerProfileEditorPage = lazy(() => import('./pages/SellerProfileEditorPage'));
 const SellerListingsPage = lazy(() => import('./pages/SellerListingsPage'));
+const SearchPage = lazy(() => import('./pages/SearchPage'));
 const PublicSellerProfilePage = lazy(() => import('./pages/PublicSellerProfilePage'));
 const ListingDetailPage = lazy(() => import('./pages/ListingDetailPage'));
 const AdminVerificationsPage = lazy(() => import('./pages/AdminVerificationsPage'));
@@ -157,6 +158,7 @@ export function AppShell() {
         <nav className="nav-bar" aria-label={t('app.title')}>
           <div className="nav-links">
             <Link to="/">{t('nav.home')}</Link>
+            <Link to="/search">{t('nav.search')}</Link>
             <Link to="/login">{t('nav.login')}</Link>
             <Link to="/seller/profile">{t('nav.sellerProfile')}</Link>
             <Link to="/seller/listings">{t('nav.sellerListings')}</Link>
@@ -199,6 +201,7 @@ export function AppShell() {
         <Suspense fallback={<p>{t('app.loading')}</p>}>
           <Routes>
             <Route path="/" element={<HomePage />} />
+            <Route path="/search" element={<SearchPage />} />
             <Route path="/join/buyer" element={<JoinBuyerPage />} />
             <Route path="/join/seller" element={<JoinSellerPage />} />
             <Route path="/login" element={<LoginPage />} />

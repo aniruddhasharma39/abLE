@@ -13,6 +13,7 @@ import { createAuthRouter } from './routes/auth.js';
 import { createUdidRouter } from './routes/udid.js';
 import { createProfileRouter } from './routes/profile.js';
 import { createCatalogueRouter } from './routes/catalogue.js';
+import { createSearchRouter } from './routes/search.js';
 
 export interface AppDeps {
   pool: Pool;
@@ -93,6 +94,11 @@ export function createApp(deps: AppDeps) {
   app.use(
     '/api',
     createCatalogueRouter({
+      pool: deps.pool,
+    }),
+  );
+  app.use(
+    createSearchRouter({
       pool: deps.pool,
     }),
   );

@@ -12,6 +12,7 @@
   },
   "nav": {
     "home": "Home",
+    "search": "Search & Discover",
     "joinBuyer": "Join as Buyer",
     "joinSeller": "Join as Seller",
     "login": "Log In",
@@ -289,5 +290,34 @@
     "catNameHi": "Category Name (Hindi)",
     "addCatBtn": "Add Category",
     "toggleActiveBtn": "Toggle Active"
+  },
+  "search": {
+    "heading": "Search & Discover Verified Talent",
+    "queryLabel": "Search products, services, or sellers (English / Hindi)",
+    "allTypes": "All Types",
+    "allCategories": "All Categories",
+    "cityLabel": "City",
+    "stateLabel": "State",
+    "corporateBulk": "Corporate bulk orders only",
+    "allPriceModes": "All Price Modes",
+    "minPrice": "Min Price (INR)",
+    "maxPrice": "Max Price (INR)",
+    "includeMasked": "Include Price on Request (masked) listings",
+    "allAvailability": "Any Availability",
+    "sortLabel": "Sort by",
+    "sortRelevance": "Relevance",
+    "sortNewest": "Newest",
+    "sortNearest": "Nearest city",
+    "sortRecentActive": "Recently active",
+    "nearestDisabledHint": "Enable location permission ('Use my city') to sort by nearest city.",
+    "enableLocationBtn": "Use my city",
+    "submitBtn": "Search",
+    "clearBtn": "Clear Filters",
+    "resultsCount": "{{count}} results found (Page {{page}} of {{totalPages}})",
+    "prevPage": "Previous",
+    "nextPage": "Next",
+    "zeroHeading": "No matching listings found",
+    "generalInquiryBtn": "Post a general inquiry (Available in Phase 6)",
+    "generalInquiryNote": "General buyer inquiries will be enabled in Phase 6."
   }
 }

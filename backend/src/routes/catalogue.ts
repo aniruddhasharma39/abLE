@@ -6,6 +6,7 @@ import { writeAuditLog } from '../audit/logger.js';
 import { requireCapability } from '../middleware/auth.js';
 import { parseAndValidateEmbedUrl } from '../media/embeds.js';
 import { devContentScreener, type ContentModerationScreener } from '../moderation/screen.js';
+import { rebuildSearchIndex, syncListingInSearchIndex } from '../search/service.js';
 import {
   resolveViewerRole,
   toPublicListingDto,
@@ -201,6 +202,7 @@ export function createCatalogueRouter(deps: CatalogueRouterDeps): Router {
         afterState: row,
         requestId: req.requestId ?? null,
       });
+      await rebuildSearchIndex(pool).catch(() => {});
       res.json({
         categoryId: row.category_id,
         type: row.type,
@@ -437,6 +439,7 @@ export function createCatalogueRouter(deps: CatalogueRouterDeps): Router {
       afterState: { type: data.type, status: initialStatus, priceMode: data.priceMode },
       requestId: req.requestId ?? null,
     });
+    await syncListingInSearchIndex(pool, listingId).catch(() => {});
 
     res.status(201).json({ listingId, status: initialStatus, priceMode: data.priceMode });
   });
@@ -584,6 +587,7 @@ export function createCatalogueRouter(deps: CatalogueRouterDeps): Router {
       afterState: { priceMode: nextPriceMode },
       requestId: req.requestId ?? null,
     });
+    await syncListingInSearchIndex(pool, id).catch(() => {});
 
     res.json({ listingId: id, updated: true });
   });
@@ -664,6 +668,7 @@ export function createCatalogueRouter(deps: CatalogueRouterDeps): Router {
       afterState: { status: target },
       requestId: req.requestId ?? null,
     });
+    await syncListingInSearchIndex(pool, id).catch(() => {});
     res.json({ listingId: id, status: target });
   }
 
@@ -695,6 +700,7 @@ export function createCatalogueRouter(deps: CatalogueRouterDeps): Router {
       afterState: { status: 'REMOVED', retentionDays: 30 },
       requestId: req.requestId ?? null,
     });
+    await syncListingInSearchIndex(pool, id).catch(() => {});
     res.json({ listingId: id, status: 'REMOVED' });
   });
 

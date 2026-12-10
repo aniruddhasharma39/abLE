@@ -12,6 +12,7 @@
   },
   "nav": {
     "home": "मुख्य पृष्ठ",
+    "search": "खोजें और देखें",
     "joinBuyer": "खरीदार के रूप में जुड़ें",
     "joinSeller": "विक्रेता के रूप में जुड़ें",
     "login": "लॉग इन",
@@ -289,5 +290,34 @@
     "catNameHi": "श्रेणी नाम (हिन्दी)",
     "addCatBtn": "श्रेणी जोड़ें",
     "toggleActiveBtn": "सक्रिय/निष्क्रिय बदलें"
+  },
+  "search": {
+    "heading": "सत्यापित प्रतिभा खोजें और देखें",
+    "queryLabel": "उत्पाद, सेवाएं या विक्रेता खोजें (अंग्रेज़ी / हिन्दी)",
+    "allTypes": "सभी प्रकार",
+    "allCategories": "सभी श्रेणियां",
+    "cityLabel": "शहर",
+    "stateLabel": "राज्य",
+    "corporateBulk": "केवल कॉर्पोरेट थोक ऑर्डर",
+    "allPriceModes": "सभी मूल्य मोड",
+    "minPrice": "न्यूनतम मूल्य (INR)",
+    "maxPrice": "अधिकतम मूल्य (INR)",
+    "includeMasked": "अनुरोध पर मूल्य (मास्क की गई) सूचियां शामिल करें",
+    "allAvailability": "कोई भी उपलब्धता",
+    "sortLabel": "क्रमबद्ध करें",
+    "sortRelevance": "प्रासंगिकता",
+    "sortNewest": "नवीनतम",
+    "sortNearest": "निकटतम शहर",
+    "sortRecentActive": "हाल ही में सक्रिय",
+    "nearestDisabledHint": "निकटतम शहर के अनुसार क्रमबद्ध करने के लिए स्थान अनुमति ('मेरा शहर उपयोग करें') दें।",
+    "enableLocationBtn": "मेरा शहर उपयोग करें",
+    "submitBtn": "खोजें",
+    "clearBtn": "फ़िल्टर साफ़ करें",
+    "resultsCount": "{{count}} परिणाम मिले (पृष्ठ {{page}} / {{totalPages}})",
+    "prevPage": "पिछला",
+    "nextPage": "अगला",
+    "zeroHeading": "कोई मिलान वाली सूची नहीं मिली",
+    "generalInquiryBtn": "सामान्य पूछताछ भेजें (चरण 6 में उपलब्ध)",
+    "generalInquiryNote": "सामान्य खरीदार पूछताछ चरण 6 में सक्षम की जाएगी।"
   }
 }

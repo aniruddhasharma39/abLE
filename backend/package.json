@@ -10,7 +10,9 @@
     "lint": "eslint .",
     "test": "vitest run",
     "seed": "tsx src/db/seed.ts",
-    "jobs:expiry": "tsx src/jobs/expiry.ts"
+    "seed:10k": "tsx src/db/seed10k.ts",
+    "jobs:expiry": "tsx src/jobs/expiry.ts",
+    "jobs:search-sync": "tsx src/jobs/syncSearch.ts"
   },
   "dependencies": {
     "argon2": "^0.45.2",

@@ -26,6 +26,7 @@ import {
   type PriceMode,
   type PriceUnit,
 } from '../privacy/engine.js';
+import { syncSellerInSearchIndex } from '../search/service.js';
 
 export const MAX_GALLERY_IMAGES = 30;
 export const MAX_PROFILE_EMBEDS = 10;
@@ -408,6 +409,7 @@ export function createProfileRouter(deps: ProfileRouterDeps): Router {
       targetId: sellerId,
       requestId: req.requestId ?? null,
     });
+    await syncSellerInSearchIndex(pool, sellerId).catch(() => {});
 
     res.json({ saved: true, pendingModeration: false });
   });
@@ -492,6 +494,7 @@ export function createProfileRouter(deps: ProfileRouterDeps): Router {
       afterState: { slug: newSlug },
       requestId: req.requestId ?? null,
     });
+    await syncSellerInSearchIndex(pool, sellerId).catch(() => {});
 
     res.json({ slug: newSlug });
   });

@@ -19,6 +19,7 @@ import {
 import { runUdidPrechecks } from '../udid/precheck.js';
 import { writeAuditLog } from '../audit/logger.js';
 import type { NotificationProvider } from '../notifications/provider.js';
+import { syncSellerInSearchIndex } from '../search/service.js';
 
 const submitSchema = z.object({
   udidNumber: z.string().min(4).max(40),
@@ -372,6 +373,7 @@ export function createUdidRouter(deps: UdidRouterDeps): Router {
         afterState: { verificationState: targetState, reasonCode: reasonCode ?? null },
         requestId: req.requestId ?? null,
       });
+      await syncSellerInSearchIndex(pool, uv.seller_id).catch(() => {});
 
       res.json({ verificationId: id, verificationState: targetState });
     },
