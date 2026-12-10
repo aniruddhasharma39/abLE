@@ -55,6 +55,8 @@ const ResetPasswordPage = lazy(() => import('./pages/ResetPasswordPage'));
 const ConsentSettingsPage = lazy(() => import('./pages/ConsentSettingsPage'));
 const DevOutboxPage = lazy(() => import('./pages/DevOutboxPage'));
 const SellerVerificationPage = lazy(() => import('./pages/SellerVerificationPage'));
+const SellerProfileEditorPage = lazy(() => import('./pages/SellerProfileEditorPage'));
+const PublicSellerProfilePage = lazy(() => import('./pages/PublicSellerProfilePage'));
 const AdminVerificationsPage = lazy(() => import('./pages/AdminVerificationsPage'));
 
 const AccessibilityPage = lazy(async () => ({
@@ -153,6 +155,7 @@ export function AppShell() {
           <div className="nav-links">
             <Link to="/">{t('nav.home')}</Link>
             <Link to="/login">{t('nav.login')}</Link>
+            <Link to="/seller/profile">{t('nav.sellerProfile')}</Link>
             <Link to="/settings/consent">{t('nav.consentSettings')}</Link>
             {import.meta.env.DEV && <Link to="/dev/outbox">{t('nav.devOutbox')}</Link>}
           </div>
@@ -206,6 +209,15 @@ export function AppShell() {
                 </RequireCapability>
               }
             />
+            <Route
+              path="/seller/profile"
+              element={
+                <RequireCapability capability="manage_listing">
+                  <SellerProfileEditorPage />
+                </RequireCapability>
+              }
+            />
+            <Route path="/s/:slug" element={<PublicSellerProfilePage />} />
             <Route
               path="/admin"
               element={

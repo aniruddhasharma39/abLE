@@ -1,7 +1,9 @@
 import 'dotenv/config';
+import crypto from 'node:crypto';
 import { loadEnv } from '../config/env.js';
 import { createPool } from './pool.js';
 import { hashPassword } from '../auth/password.js';
+import { encryptUdid } from '../udid/crypto.js';
 
 const ADMIN_TOTP_SECRET = 'JBSWY3DPEHPK3PXP';
 
@@ -113,7 +115,127 @@ async function main() {
       );
     }
 
-    console.log('Seeded Admin, Buyer, and Sellers (all 6 states + 6-day expiring Temporary UDID).');
+    // Phase 3 seed: 3 approved sellers with full bilingual profiles (one performer with video links)
+    const phase3Profiles = [
+      {
+        email: 'meera-pottery@divyang-marketplace.local',
+        displayName: 'Meera Kumari (मीरा कुमारी)',
+        slug: 'meera-blue-pottery',
+        city: 'Jaipur',
+        state: 'Rajasthan',
+        language: 'hi',
+        headline: 'Handcrafted Jaipur Blue Pottery & Corporate Gift Hampers | जयपुर ब्लू पॉटरी',
+        bio: 'Award-winning blue pottery artisan creating lead-free decorative bowls, coasters, and custom corporate gifting sets for Diwali and conferences. पारंपरिक हस्तनिर्मित नीली मिट्टी के बर्तन।',
+        tags: ['Blue Pottery', 'Corporate Gifts', 'Handicrafts'],
+        years: 12,
+        availability: 'AVAILABLE',
+        contactVisibility: 'PUBLIC_TO_LOGGED_IN',
+        isPerformer: false,
+      },
+      {
+        email: 'arjun-sitar@divyang-marketplace.local',
+        displayName: 'Arjun Verma (अर्जुन वर्मा)',
+        slug: 'arjun-verma-sitar',
+        city: 'Lucknow',
+        state: 'Uttar Pradesh',
+        language: 'en',
+        headline: 'Classical Sitarist & Fusion Ensemble for Corporate & Cultural Events',
+        bio: 'Trained Hindustani classical sitar performer available for weddings, cultural festivals, college concerts, and corporate galas across India or online. शास्त्रीय सितार वादन।',
+        tags: ['Classical Music', 'Sitar', 'Live Performance'],
+        years: 9,
+        availability: 'LIMITED',
+        contactVisibility: 'GATED',
+        isPerformer: true,
+      },
+      {
+        email: 'kavita-braille@divyang-marketplace.local',
+        displayName: 'Kavita Nair (कविता नायर)',
+        slug: 'kavita-accessible-design',
+        city: 'Kochi',
+        state: 'Kerala',
+        language: 'en',
+        headline: 'Tactile Greeting Cards, Braille Stationery & Inclusive Event Merch',
+        bio: 'Independent tactile studio crafting custom Braille invitation cards, textured notebooks, and accessible corporate welcome kits. ब्रेल स्टेशनरी और समावेशी उपहार।',
+        tags: ['Braille Stationery', 'Design', 'Accessible Gifts'],
+        years: 6,
+        availability: 'AVAILABLE',
+        contactVisibility: 'GATED',
+        isPerformer: false,
+      },
+    ] as const;
+
+    for (const p of phase3Profiles) {
+      const passwordHash = await hashPassword('SellerPassword123!');
+      const uRes = await pool.query<{ user_id: string }>(
+        `INSERT INTO users (role, email, email_verified, password_hash, display_name, account_status, preferred_language, city, state)
+         VALUES ('SELLER', $1, TRUE, $2, $3, 'ACTIVE', $4, $5, $6)
+         ON CONFLICT (email) DO UPDATE SET display_name = EXCLUDED.display_name, password_hash = EXCLUDED.password_hash
+         RETURNING user_id`,
+        [p.email, passwordHash, p.displayName, p.language, p.city, p.state],
+      );
+      const sid = uRes.rows[0]?.user_id;
+      if (!sid) continue;
+
+      await pool.query(
+        `INSERT INTO seller_profiles (
+           seller_id, verification_state, slug, headline, bio, specialization_tags,
+           city, state, years_experience, availability_status, contact_visibility,
+           contact_phone_enc, contact_email_enc, published_at
+         )
+         VALUES ($1, 'APPROVED', $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, NOW())
+         ON CONFLICT (seller_id) DO UPDATE SET
+           verification_state = 'APPROVED',
+           slug = EXCLUDED.slug,
+           headline = EXCLUDED.headline,
+           bio = EXCLUDED.bio,
+           specialization_tags = EXCLUDED.specialization_tags,
+           years_experience = EXCLUDED.years_experience,
+           availability_status = EXCLUDED.availability_status,
+           contact_visibility = EXCLUDED.contact_visibility,
+           published_at = COALESCE(seller_profiles.published_at, NOW())`,
+        [
+          sid,
+          p.slug,
+          p.headline,
+          p.bio,
+          p.tags,
+          p.city,
+          p.state,
+          p.years,
+          p.availability,
+          p.contactVisibility,
+          encryptUdid('+919800000001'),
+          encryptUdid(p.email),
+        ],
+      );
+
+      for (let i = 1; i <= 3; i++) {
+        const mediaId = crypto.randomUUID();
+        await pool.query(
+          `INSERT INTO media_assets (media_id, owner_id, kind, object_key, mime_type, byte_size, alt_text, suggested_alt_text, sort_order)
+           VALUES ($1, $2, 'GALLERY', $3, 'image/png', 128, $4, $4, $5)
+           ON CONFLICT DO NOTHING`,
+          [
+            mediaId,
+            sid,
+            `${sid}/gallery/seed-${i}`,
+            `${p.displayName} portfolio sample ${i}`,
+            i - 1,
+          ],
+        );
+      }
+
+      if (p.isPerformer) {
+        await pool.query(
+          `INSERT INTO profile_embeds (seller_id, host, original_url, embed_url, title, transcript_url, description, sort_order)
+           VALUES ($1, 'YOUTUBE', 'https://www.youtube.com/watch?v=dQw4w9WgXcQ', 'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?rel=0', 'Evening Raga Yaman Solo Performance', 'https://example.com/transcripts/yaman', '12-minute live classical sitar recital with acoustic accompaniment.', 0)
+           ON CONFLICT DO NOTHING`,
+          [sid],
+        );
+      }
+    }
+
+    console.log('Seeded Admin, Buyer, Sellers (all 6 states), and 3 Phase 3 full profiles.');
   } finally {
     await pool.end();
   }

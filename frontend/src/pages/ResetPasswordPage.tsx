@@ -59,7 +59,7 @@ export default function ResetPasswordPage() {
       {!validating && tokenValid && (
         <form className="form-card" onSubmit={handleSubmit}>
           <div className="field">
-            <label htmlFor="reset-password">New Password (min 10 chars, 1 letter, 1 digit)</label>
+            <label htmlFor="reset-password">New Password (min 7 chars, 1 letter, 1 digit)</label>
             <input
               id="reset-password"
               type="password"

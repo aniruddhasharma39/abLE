@@ -83,6 +83,8 @@ export default function LoginPage() {
         setMessage(t('auth.loginSuccess'));
         if (res.role === 'SELLER_OTHER' && res.verificationState === 'DRAFT') {
           navigate('/join/seller');
+        } else if (res.role === 'SELLER_APPROVED') {
+          navigate('/seller/profile');
         } else if (res.role === 'ADMIN') {
           navigate('/admin/verifications');
         }

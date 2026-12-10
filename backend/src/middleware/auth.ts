@@ -30,12 +30,15 @@ export function createAuthMiddleware(pool: Pool, jwtSecret: string) {
     const token = header.slice(7).trim();
     try {
       const payload = verifyAccessToken(token, jwtSecret);
-      const userRes = await pool.query<{ account_status: string }>(
-        'SELECT account_status FROM users WHERE user_id = $1',
+      const userRes = await pool.query<{ account_status: string; role: string; verification_state: string | null }>(
+        `SELECT u.account_status, u.role, sp.verification_state
+         FROM users u
+         LEFT JOIN seller_profiles sp ON sp.seller_id = u.user_id
+         WHERE u.user_id = $1`,
         [payload.sub],
       );
-      const status = userRes.rows[0]?.account_status;
-      if (!status || status !== 'ACTIVE') {
+      const row = userRes.rows[0];
+      if (!row || row.account_status !== 'ACTIVE') {
         next();
         return;
       }
@@ -43,9 +46,13 @@ export function createAuthMiddleware(pool: Pool, jwtSecret: string) {
         next();
         return;
       }
+      let liveRole: RbacRole = payload.role;
+      if (row.role === 'SELLER' && row.verification_state) {
+        liveRole = row.verification_state === 'APPROVED' ? 'SELLER_APPROVED' : 'SELLER_OTHER';
+      }
       req.authUser = {
         userId: payload.sub,
-        role: payload.role,
+        role: liveRole,
         onBehalfOfId: payload.onBehalfOfId ?? null,
         mfaVerified: payload.mfaVerified,
       };

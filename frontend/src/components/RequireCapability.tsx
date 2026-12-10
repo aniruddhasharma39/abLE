@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { apiFetch } from '../api/client';
 
 interface RequireCapabilityProps {
@@ -8,6 +9,7 @@ interface RequireCapabilityProps {
 }
 
 export function RequireCapability({ capability, children }: RequireCapabilityProps) {
+  const { t } = useTranslation();
   const location = useLocation();
   const [status, setStatus] = useState<'loading' | 'allowed' | 'denied'>('loading');
 
@@ -24,16 +26,16 @@ export function RequireCapability({ capability, children }: RequireCapabilityPro
   }, [capability, location.pathname]);
 
   if (status === 'loading') {
-    return <p>Checking permissions...</p>;
+    return <p>{t('rbac.checking')}</p>;
   }
 
   if (status === 'denied') {
     return (
       <section aria-labelledby="forbidden-heading" role="alert">
-        <h1 id="forbidden-heading">403 — Access Denied</h1>
-        <p>You do not have permission to view this page.</p>
+        <h1 id="forbidden-heading">{t('rbac.deniedHeading')}</h1>
+        <p>{t('rbac.deniedBody')}</p>
         <p>
-          <Link to="/">Return to Home</Link>
+          <Link to="/">{t('rbac.returnHome')}</Link>
         </p>
       </section>
     );

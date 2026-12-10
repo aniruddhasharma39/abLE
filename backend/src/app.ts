@@ -11,6 +11,7 @@ import { createAccessibleCaptchaProvider } from './auth/captcha.js';
 import { createDevNotificationProvider } from './notifications/provider.js';
 import { createAuthRouter } from './routes/auth.js';
 import { createUdidRouter } from './routes/udid.js';
+import { createProfileRouter } from './routes/profile.js';
 
 export interface AppDeps {
   pool: Pool;
@@ -25,7 +26,23 @@ export function createApp(deps: AppDeps) {
   const jwtSecret = deps.jwtSecret ?? 'dev-jwt-secret-change-in-prod';
   const nodeEnv = deps.nodeEnv ?? 'development';
 
-  app.use(helmet());
+  app.use(
+    helmet({
+      contentSecurityPolicy: {
+        directives: {
+          defaultSrc: ["'self'"],
+          frameSrc: [
+            "'self'",
+            'https://www.youtube-nocookie.com',
+            'https://player.vimeo.com',
+            'https://w.soundcloud.com',
+            'https://www.instagram.com',
+          ],
+          imgSrc: ["'self'", 'data:', 'blob:'],
+        },
+      },
+    }),
+  );
   app.use(
     cors({
       origin: deps.corsOrigin ?? 'http://localhost:5173',
@@ -63,6 +80,13 @@ export function createApp(deps: AppDeps) {
       pool: deps.pool,
       jwtSecret,
       notifications,
+    }),
+  );
+  app.use(
+    '/api',
+    createProfileRouter({
+      pool: deps.pool,
+      storage: deps.storage,
     }),
   );
 
