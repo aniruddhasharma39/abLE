@@ -19,7 +19,9 @@ import {
 import { runUdidPrechecks } from '../udid/precheck.js';
 import { writeAuditLog } from '../audit/logger.js';
 import type { NotificationProvider } from '../notifications/provider.js';
+import { dispatchNotification } from '../notifications/service.js';
 import { syncSellerInSearchIndex } from '../search/service.js';
+import { putStorageObject, type StorageAdapter } from '../storage/adapter.js';
 
 const submitSchema = z.object({
   udidNumber: z.string().min(4).max(40),
@@ -28,6 +30,7 @@ const submitSchema = z.object({
   validityType: z.enum(['PERMANENT', 'TEMPORARY']),
   validUntil: z.string().optional(),
   fileBase64: z.string().min(1),
+  imageQualityScore: z.number().min(0).optional(),
 });
 
 const decisionSchema = z.object({
@@ -38,13 +41,14 @@ const decisionSchema = z.object({
 
 export interface UdidRouterDeps {
   pool: Pool;
+  storage: StorageAdapter;
   jwtSecret: string;
   notifications: NotificationProvider;
 }
 
 export function createUdidRouter(deps: UdidRouterDeps): Router {
   const router = Router();
-  const { pool, jwtSecret, notifications } = deps;
+  const { pool, storage, jwtSecret, notifications } = deps;
 
   router.get('/seller/udid/status', async (req: Request, res: Response) => {
     if (!req.authUser || (req.authUser.role !== 'SELLER_OTHER' && req.authUser.role !== 'SELLER_APPROVED')) {
@@ -125,7 +129,9 @@ export function createUdidRouter(deps: UdidRouterDeps): Router {
     }
 
     const buffer = Buffer.from(data.fileBase64, 'base64');
-    const precheck = await runUdidPrechecks(buffer);
+    const precheck = await runUdidPrechecks(buffer, {
+      imageQualityScore: data.imageQualityScore,
+    });
     if (!precheck.ok) {
       res.status(400).json({ error: { code: 'PRECHECK_FAILED', message: precheck.reason } });
       return;
@@ -192,7 +198,14 @@ export function createUdidRouter(deps: UdidRouterDeps): Router {
     );
     const prior = priorRes.rows[0];
     const attemptNo = (prior?.attempt_no ?? 0) + 1;
-    const objectKey = `udid-private/${req.authUser.userId}/${crypto.randomUUID()}`;
+    const objectKey = crypto.randomUUID();
+    await putStorageObject(
+      storage,
+      'udid-private',
+      objectKey,
+      buffer,
+      precheck.detectedMime ?? 'application/octet-stream',
+    );
 
     const insertRes = await pool.query<{ verification_id: string }>(
       `INSERT INTO udid_verifications (
@@ -219,7 +232,24 @@ export function createUdidRouter(deps: UdidRouterDeps): Router {
       "UPDATE seller_profiles SET verification_state = 'PENDING_VERIFICATION', updated_at = NOW() WHERE seller_id = $1",
       [req.authUser.userId],
     );
-    await notifications.sendSms(req.authUser.userId, 'Your UDID verification is Pending Verification (target: 3 working days).');
+    const userRes = await pool.query<{ email: string | null; mobile: string | null }>(
+      'SELECT email, mobile FROM users WHERE user_id = $1',
+      [req.authUser.userId],
+    );
+    const sellerContact = userRes.rows[0];
+    await dispatchNotification(pool, notifications, {
+      userId: req.authUser.userId,
+      event: 'UDID_SUBMITTED',
+      email: sellerContact?.email ?? null,
+      mobile: sellerContact?.mobile ?? null,
+      subject: 'UDID Verification Submitted — Pending Verification',
+      heading: 'UDID Verification Received',
+      paragraphs: [
+        'Your UDID verification has been submitted and your status is now Pending Verification.',
+        'Target review turnaround: 3 working days.',
+      ],
+      payload: { verificationId: insertRes.rows[0]!.verification_id },
+    });
     await writeAuditLog(pool, {
       actorId: req.authUser.userId,
       actorRole: req.authUser.role,
@@ -244,28 +274,105 @@ export function createUdidRouter(deps: UdidRouterDeps): Router {
     requireAdminScope(pool, ['REVIEWER', 'SUPER_ADMIN']),
     async (req: Request, res: Response) => {
       const stateFilter = req.query.state ? String(req.query.state) : 'SUBMITTED';
+      const sellerStateFilter = req.query.sellerState ? String(req.query.sellerState) : '';
+      const duplicateFlagFilter = req.query.duplicateFlag ? String(req.query.duplicateFlag) : '';
+      const reviewerFilter = req.query.reviewer ? String(req.query.reviewer).trim() : '';
+
+      const whereClauses: string[] = [];
+      const params: unknown[] = [];
+
+      if (stateFilter && stateFilter !== 'ALL') {
+        params.push(stateFilter);
+        whereClauses.push(`uv.status = $${params.length}`);
+      }
+      if (sellerStateFilter && sellerStateFilter !== 'ALL') {
+        params.push(sellerStateFilter);
+        whereClauses.push(`sp.verification_state = $${params.length}`);
+      }
+      if (duplicateFlagFilter === 'true') {
+        whereClauses.push(
+          "EXISTS (SELECT 1 FROM admin_flags af WHERE af.flag_type = 'DUPLICATE_UDID' AND af.target_type = 'SELLER' AND af.target_id = uv.seller_id::text AND af.resolved_at IS NULL)",
+        );
+      } else if (duplicateFlagFilter === 'false') {
+        whereClauses.push(
+          "NOT EXISTS (SELECT 1 FROM admin_flags af WHERE af.flag_type = 'DUPLICATE_UDID' AND af.target_type = 'SELLER' AND af.target_id = uv.seller_id::text AND af.resolved_at IS NULL)",
+        );
+      }
+      if (reviewerFilter) {
+        if (reviewerFilter === 'unassigned') {
+          whereClauses.push('uv.reviewer_id IS NULL');
+        } else if (reviewerFilter === 'assigned') {
+          whereClauses.push('uv.reviewer_id IS NOT NULL');
+        } else {
+          params.push(`%${reviewerFilter}%`);
+          whereClauses.push(`(uv.reviewer_id::text ILIKE $${params.length} OR COALESCE(rev.display_name, '') ILIKE $${params.length})`);
+        }
+      }
+
+      const whereSql = whereClauses.length > 0 ? `WHERE ${whereClauses.join(' AND ')}` : '';
       const rows = await pool.query<{
         verification_id: string;
         seller_id: string;
         display_name: string;
+        udid_number_enc: string;
         document_type: string;
         validity_type: string;
         status: string;
+        seller_state: string;
+        reviewer_id: string | null;
+        reviewer_name: string | null;
+        duplicate_flagged: boolean;
         submitted_at: string;
       }>(
-        `SELECT uv.verification_id, uv.seller_id, u.display_name, uv.document_type, uv.validity_type, uv.status, uv.submitted_at
+        `SELECT uv.verification_id,
+                uv.seller_id,
+                u.display_name,
+                uv.udid_number_enc,
+                uv.document_type,
+                uv.validity_type,
+                uv.status,
+                sp.verification_state AS seller_state,
+                uv.reviewer_id,
+                rev.display_name AS reviewer_name,
+                EXISTS (
+                  SELECT 1 FROM admin_flags af
+                  WHERE af.flag_type = 'DUPLICATE_UDID'
+                    AND af.target_type = 'SELLER'
+                    AND af.target_id = uv.seller_id::text
+                    AND af.resolved_at IS NULL
+                ) AS duplicate_flagged,
+                uv.submitted_at
          FROM udid_verifications uv
          JOIN users u ON u.user_id = uv.seller_id
-         WHERE uv.status = $1
+         JOIN seller_profiles sp ON sp.seller_id = uv.seller_id
+         LEFT JOIN users rev ON rev.user_id = uv.reviewer_id
+         ${whereSql}
          ORDER BY uv.submitted_at ASC
          LIMIT 200`,
-        [stateFilter],
+        params,
       );
       const now = Date.now();
       const items = rows.rows.map((r) => {
         const ageDays = (now - new Date(r.submitted_at).getTime()) / 86400_000;
+        let maskedUdid = '****';
+        try {
+          maskedUdid = maskUdid(decryptUdid(r.udid_number_enc));
+        } catch {
+          // Seeded placeholder strings may not be AES-GCM payloads
+        }
         return {
-          ...r,
+          verification_id: r.verification_id,
+          seller_id: r.seller_id,
+          display_name: r.display_name,
+          masked_udid: maskedUdid,
+          document_type: r.document_type,
+          validity_type: r.validity_type,
+          status: r.status,
+          seller_state: r.seller_state,
+          reviewer_id: r.reviewer_id,
+          reviewer_name: r.reviewer_name,
+          duplicate_flagged: r.duplicate_flagged,
+          submitted_at: r.submitted_at,
           overdue: ageDays > 3,
           escalated: ageDays > 5,
         };

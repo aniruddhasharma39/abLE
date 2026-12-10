@@ -1,10 +1,17 @@
 export const MAX_UDID_FILE_BYTES = 5 * 1024 * 1024;
+export const MIN_BLUR_QUALITY_SCORE = 20;
 
 export interface PrecheckResult {
   ok: boolean;
   detectedMime?: 'application/pdf' | 'image/jpeg' | 'image/png';
   malwareClean: boolean;
+  imageQualityScore?: number;
   reason?: string;
+}
+
+export interface PrecheckOptions {
+  scanner?: MalwareScanner;
+  imageQualityScore?: number;
 }
 
 export interface MalwareScanner {
@@ -38,8 +45,12 @@ export function detectMagicMime(buffer: Buffer): 'application/pdf' | 'image/jpeg
 
 export async function runUdidPrechecks(
   buffer: Buffer,
-  scanner: MalwareScanner = devClamAvStub,
+  scannerOrOpts: MalwareScanner | PrecheckOptions = devClamAvStub,
 ): Promise<PrecheckResult> {
+  const opts: PrecheckOptions =
+    'scan' in scannerOrOpts ? { scanner: scannerOrOpts } : scannerOrOpts;
+  const scanner = opts.scanner ?? devClamAvStub;
+
   if (buffer.length === 0) {
     return { ok: false, malwareClean: true, reason: 'Uploaded file is empty.' };
   }
@@ -54,9 +65,28 @@ export async function runUdidPrechecks(
       reason: 'Unsupported file format. Upload a valid PDF, JPG, or PNG.',
     };
   }
+  if (
+    (mime === 'image/jpeg' || mime === 'image/png') &&
+    opts.imageQualityScore !== undefined &&
+    opts.imageQualityScore < MIN_BLUR_QUALITY_SCORE
+  ) {
+    return {
+      ok: false,
+      detectedMime: mime,
+      malwareClean: true,
+      imageQualityScore: opts.imageQualityScore,
+      reason:
+        'Document image is too blurry to read. Please upload a clear, sharp photo or scan.',
+    };
+  }
   const clean = await scanner.scan(buffer);
   if (!clean) {
     return { ok: false, detectedMime: mime, malwareClean: false, reason: 'File failed malware scan.' };
   }
-  return { ok: true, detectedMime: mime, malwareClean: true };
+  return {
+    ok: true,
+    detectedMime: mime,
+    malwareClean: true,
+    ...(opts.imageQualityScore !== undefined ? { imageQualityScore: opts.imageQualityScore } : {}),
+  };
 }

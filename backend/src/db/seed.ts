@@ -120,6 +120,50 @@ async function main() {
       );
     }
 
+    // Seed 5 PENDING_VERIFICATION sellers with SUBMITTED UDID applications for T2-05 queue testing
+    const pendingQueueSeeds = [
+      { email: 'queue-seller-1@divyang-marketplace.local', name: 'Queue Seller 1 (Overdue)', udid: 'RJ0120200000000001', daysAgo: 4, dupFlag: false },
+      { email: 'queue-seller-2@divyang-marketplace.local', name: 'Queue Seller 2 (Duplicate Flag)', udid: 'RJ0120200000000002', daysAgo: 3.5, dupFlag: true },
+      { email: 'queue-seller-3@divyang-marketplace.local', name: 'Queue Seller 3', udid: 'RJ0120200000000003', daysAgo: 2, dupFlag: false },
+      { email: 'queue-seller-4@divyang-marketplace.local', name: 'Queue Seller 4', udid: 'RJ0120200000000004', daysAgo: 1, dupFlag: false },
+      { email: 'queue-seller-5@divyang-marketplace.local', name: 'Queue Seller 5', udid: 'RJ0120200000000005', daysAgo: 0.1, dupFlag: false },
+    ] as const;
+
+    for (const q of pendingQueueSeeds) {
+      const qHash = await hashPassword('SellerPassword123!');
+      const qUser = await pool.query<{ user_id: string }>(
+        `INSERT INTO users (role, email, email_verified, password_hash, display_name, account_status, preferred_language, city, state)
+         VALUES ('SELLER', $1, TRUE, $2, $3, 'ACTIVE', 'en', 'Jaipur', 'Rajasthan')
+         ON CONFLICT (email) DO UPDATE SET password_hash = EXCLUDED.password_hash, display_name = EXCLUDED.display_name
+         RETURNING user_id`,
+        [q.email, qHash, q.name],
+      );
+      const qSid = qUser.rows[0]?.user_id;
+      if (!qSid) continue;
+      await pool.query(
+        `INSERT INTO seller_profiles (seller_id, verification_state, city, state)
+         VALUES ($1, 'PENDING_VERIFICATION', 'Jaipur', 'Rajasthan')
+         ON CONFLICT (seller_id) DO UPDATE SET verification_state = 'PENDING_VERIFICATION'`,
+        [qSid],
+      );
+      const udidHash = crypto.createHash('sha256').update(q.udid).digest('hex');
+      const submittedAt = new Date(Date.now() - q.daysAgo * 86400_000).toISOString();
+      await pool.query('DELETE FROM udid_verifications WHERE seller_id = $1', [qSid]);
+      await pool.query(
+        `INSERT INTO udid_verifications (seller_id, attempt_no, udid_number_enc, udid_number_hash, document_type, document_object_key, validity_type, status, submitted_at)
+         VALUES ($1, 1, $2, $3, 'UDID_CARD', $4, 'PERMANENT', 'SUBMITTED', $5::timestamptz)`,
+        [qSid, encryptUdid(q.udid), udidHash, `udid-private/${qSid}/seed`, submittedAt],
+      );
+      if (q.dupFlag) {
+        await pool.query(
+          `INSERT INTO admin_flags (flag_type, target_type, target_id, details)
+           SELECT 'DUPLICATE_UDID', 'SELLER', $1, $2::jsonb
+           WHERE NOT EXISTS (SELECT 1 FROM admin_flags WHERE flag_type = 'DUPLICATE_UDID' AND target_id = $1)`,
+          [qSid, JSON.stringify({ udidHash })],
+        );
+      }
+    }
+
     // Phase 3 seed: 3 approved sellers with full bilingual profiles (one performer with video links)
     const phase3Profiles = [
       {

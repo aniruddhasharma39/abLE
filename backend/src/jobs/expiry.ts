@@ -5,13 +5,22 @@ import { createPool } from '../db/pool.js';
 import { transitionSellerState } from '../seller/stateMachine.js';
 import { writeAuditLog } from '../audit/logger.js';
 import { syncSellerInSearchIndex } from '../search/service.js';
+import {
+  createDevNotificationProvider,
+  type NotificationProvider,
+} from '../notifications/provider.js';
+import { dispatchNotification } from '../notifications/service.js';
 
 export interface ExpiryJobResult {
   expiredCount: number;
   remindedCount: number;
 }
 
-export async function runExpiryJob(pool: Pool, asOf: Date = new Date()): Promise<ExpiryJobResult> {
+export async function runExpiryJob(
+  pool: Pool,
+  asOf: Date = new Date(),
+  notifications: NotificationProvider = createDevNotificationProvider(),
+): Promise<ExpiryJobResult> {
   const asOfDateStr = asOf.toISOString().slice(0, 10);
   let expiredCount = 0;
   let remindedCount = 0;
@@ -38,10 +47,24 @@ export async function runExpiryJob(pool: Pool, asOf: Date = new Date()): Promise
       "UPDATE seller_profiles SET verification_state = 'UDID_EXPIRED', updated_at = NOW() WHERE seller_id = $1",
       [row.seller_id],
     );
-    await pool.query(
-      "INSERT INTO notifications (user_id, event, channel, payload) VALUES ($1, 'UDID_EXPIRED', 'IN_APP', $2::jsonb)",
-      [row.seller_id, JSON.stringify({ asOf: asOfDateStr })],
+    const contactRes = await pool.query<{ email: string | null; mobile: string | null }>(
+      'SELECT email, mobile FROM users WHERE user_id = $1',
+      [row.seller_id],
     );
+    const contact = contactRes.rows[0];
+    await dispatchNotification(pool, notifications, {
+      userId: row.seller_id,
+      event: 'UDID_EXPIRY',
+      email: contact?.email ?? null,
+      mobile: contact?.mobile ?? null,
+      subject: 'Your Temporary UDID Verification Has Expired',
+      heading: 'Temporary UDID Expired — Action Required',
+      paragraphs: [
+        'Your Temporary UDID validity period has ended and your public profile and listings are temporarily hidden.',
+        'Please log in and upload a renewed UDID or disability certificate to restore your Approved status.',
+      ],
+      payload: { asOf: asOfDateStr },
+    });
     await writeAuditLog(pool, {
       actorId: null,
       actorRole: 'SCHEDULER',
@@ -73,9 +96,17 @@ export async function runExpiryJob(pool: Pool, asOf: Date = new Date()): Promise
       [targetDate],
     );
     for (const row of remRes.rows) {
+      const eventName = `UDID_EXPIRY_T_${days}`;
+      const existing = await pool.query<{ notification_id: string }>(
+        "SELECT notification_id FROM notifications WHERE user_id = $1 AND event = $2 AND payload->>'validUntil' = $3 LIMIT 1",
+        [row.seller_id, eventName, targetDate],
+      );
+      if (existing.rows.length > 0) {
+        continue;
+      }
       await pool.query(
         'INSERT INTO notifications (user_id, event, channel, payload) VALUES ($1, $2, $3, $4::jsonb)',
-        [row.seller_id, `UDID_EXPIRY_T_${days}`, 'IN_APP', JSON.stringify({ validUntil: targetDate })],
+        [row.seller_id, eventName, 'IN_APP', JSON.stringify({ validUntil: targetDate, daysRemaining: days })],
       );
       remindedCount++;
     }
