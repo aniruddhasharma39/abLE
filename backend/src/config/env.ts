@@ -9,6 +9,7 @@ const envSchema = z.object({
   CORS_ORIGIN: z.string().default('http://localhost:5173'),
   LOG_LEVEL: z.enum(['debug', 'info', 'warn', 'error']).default('info'),
   JWT_SECRET: z.string().min(16).default('dev-jwt-secret-change-in-prod'),
+  CLOUDINARY_URL: z.string().optional(),
 });
 
 export type Env = z.infer<typeof envSchema>;
