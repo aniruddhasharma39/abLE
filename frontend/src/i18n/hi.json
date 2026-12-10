@@ -60,6 +60,8 @@
     "passwordLoginToggle": "ईमेल और पासवर्ड लॉगिन पर वापस जाएं",
     "managerMobile": "अभिभावक/देखभालकर्ता मोबाइल नंबर",
     "managerLoginSubmit": "अभिभावक/देखभालकर्ता के रूप में लॉग इन करें",
+    "mobileOtpToggle": "मोबाइल OTP से लॉग इन करें",
+    "mobileOtpSubmit": "OTP सत्यापित करें और लॉग इन करें",
     "errorSummaryHeading": "कृपया निम्नलिखित त्रुटियों को सुधारें:",
     "requiredField": "यह फ़ील्ड आवश्यक है।",
     "captchaLabel": "सुरक्षा जांच: {{a}} + {{b}} कितना होता है?"
