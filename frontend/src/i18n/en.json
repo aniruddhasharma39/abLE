@@ -61,6 +61,8 @@
     "passwordLoginToggle": "Back to Email & Password Login",
     "managerMobile": "Guardian/Caregiver Mobile Number",
     "managerLoginSubmit": "Log In as Guardian/Caregiver",
+    "mobileOtpToggle": "Log in with Mobile OTP",
+    "mobileOtpSubmit": "Verify OTP & Log In",
     "errorSummaryHeading": "Please fix the following errors:",
     "requiredField": "This field is required.",
     "captchaLabel": "Security check: what is {{a}} + {{b}}?"

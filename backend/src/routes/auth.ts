@@ -53,6 +53,7 @@ const sellerRegisterSchema = z.object({
   managerName: z.string().optional(),
   managerRelation: z.string().optional(),
   managerMobile: z.string().optional(),
+  otpCode: z.string().trim().min(1).optional(),
   captchaId: z.string().min(1),
   captchaAnswer: z.string().min(1),
   consent: consentSchema,
@@ -170,6 +171,15 @@ export function createAuthRouter(deps: AuthRouterDeps): Router {
       return;
     }
 
+    if (data.otpCode) {
+      const otpTarget = (data.mobile ?? data.email)!;
+      const otpResult = await verifyAndConsumeOtp(pool, otpTarget, data.otpCode);
+      if (!otpResult.ok) {
+        res.status(otpResult.status).json({ error: { code: otpResult.code, message: otpResult.message } });
+        return;
+      }
+    }
+
     let otpVerifiedChannel: 'mobile' | 'email' | null = null;
     if (data.otpCode) {
       const otpTarget = (data.mobile ?? data.email)!;
@@ -204,25 +214,35 @@ export function createAuthRouter(deps: AuthRouterDeps): Router {
     }
 
     const userId = crypto.randomUUID();
-    await pool.query(
-      `INSERT INTO users (user_id, role, email, email_verified, mobile, mobile_verified, password_hash, display_name, buyer_type, org_name, gstin, city, state, consent_version, consent_at)
-       VALUES ($1, 'BUYER', $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, NOW())`,
-      [
-        userId,
-        data.email ?? null,
-        otpVerifiedChannel === 'email',
-        data.mobile ?? null,
-        otpVerifiedChannel === 'mobile',
-        passwordHash,
-        data.displayName,
-        data.buyerType,
-        data.orgName ?? null,
-        data.gstin ?? null,
-        data.city,
-        data.state,
-        NOTICE_VERSION,
-      ],
-    );
+    try {
+      await pool.query(
+        `INSERT INTO users (user_id, role, email, email_verified, mobile, mobile_verified, password_hash, display_name, buyer_type, org_name, gstin, city, state, consent_version, consent_at)
+         VALUES ($1, 'BUYER', $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, NOW())`,
+        [
+          userId,
+          data.email ?? null,
+          otpVerifiedChannel === 'email',
+          data.mobile ?? null,
+          otpVerifiedChannel === 'mobile',
+          passwordHash,
+          data.displayName,
+          data.buyerType,
+          data.orgName ?? null,
+          data.gstin ?? null,
+          data.city,
+          data.state,
+          NOTICE_VERSION,
+        ],
+      );
+    } catch (err) {
+      if ((err as { code?: string })?.code === '23505') {
+        res.status(200).json({
+          message: 'If your details are eligible, a verification step has been sent.',
+        });
+        return;
+      }
+      throw err;
+    }
 
     const purposes: Array<'ACCOUNT' | 'VERIFICATION' | 'NOTIFICATIONS'> = ['ACCOUNT'];
     if (data.consent.verification) purposes.push('VERIFICATION');
@@ -285,6 +305,15 @@ export function createAuthRouter(deps: AuthRouterDeps): Router {
       return;
     }
 
+    if (data.otpCode) {
+      const otpTarget = (data.mobile ?? data.email)!;
+      const otpResult = await verifyAndConsumeOtp(pool, otpTarget, data.otpCode);
+      if (!otpResult.ok) {
+        res.status(otpResult.status).json({ error: { code: otpResult.code, message: otpResult.message } });
+        return;
+      }
+    }
+
     let passwordHash: string | null = null;
     if (data.password) {
       const strength = validatePasswordStrength(data.password);
@@ -307,22 +336,32 @@ export function createAuthRouter(deps: AuthRouterDeps): Router {
     }
 
     const userId = crypto.randomUUID();
-    await pool.query(
-      `INSERT INTO users (user_id, role, email, mobile, password_hash, display_name, dob, gender, city, state, consent_version, consent_at)
-       VALUES ($1, 'SELLER', $2, $3, $4, $5, $6, $7, $8, $9, $10, NOW())`,
-      [
-        userId,
-        data.email ?? null,
-        data.mobile ?? null,
-        passwordHash,
-        data.displayName,
-        data.dob,
-        data.gender ?? null,
-        data.city,
-        data.state,
-        NOTICE_VERSION,
-      ],
-    );
+    try {
+      await pool.query(
+        `INSERT INTO users (user_id, role, email, mobile, password_hash, display_name, dob, gender, city, state, consent_version, consent_at)
+         VALUES ($1, 'SELLER', $2, $3, $4, $5, $6, $7, $8, $9, $10, NOW())`,
+        [
+          userId,
+          data.email ?? null,
+          data.mobile ?? null,
+          passwordHash,
+          data.displayName,
+          data.dob,
+          data.gender ?? null,
+          data.city,
+          data.state,
+          NOTICE_VERSION,
+        ],
+      );
+    } catch (err) {
+      if ((err as { code?: string })?.code === '23505') {
+        res.status(200).json({
+          message: 'If your details are eligible, a verification step has been sent.',
+        });
+        return;
+      }
+      throw err;
+    }
 
     await pool.query(
       `INSERT INTO seller_profiles (seller_id, verification_state, city, state, managed_by_flag, manager_name, manager_relation, manager_mobile, manager_consent_at)
@@ -386,7 +425,7 @@ export function createAuthRouter(deps: AuthRouterDeps): Router {
     }
     const result = await pool.query<{
       display_name: string;
-      dob: Date | string | null;
+      dob: string | null;
       gender: string | null;
       city: string | null;
       state: string | null;
@@ -398,7 +437,7 @@ export function createAuthRouter(deps: AuthRouterDeps): Router {
       manager_mobile: string | null;
       verification_state: string;
     }>(
-      `SELECT u.display_name, u.dob, u.gender, COALESCE(sp.city, u.city) AS city, COALESCE(sp.state, u.state) AS state,
+      `SELECT u.display_name, TO_CHAR(u.dob, 'YYYY-MM-DD') AS dob, u.gender, COALESCE(sp.city, u.city) AS city, COALESCE(sp.state, u.state) AS state,
               u.mobile, u.email, sp.managed_by_flag, sp.manager_name, sp.manager_relation, sp.manager_mobile, sp.verification_state
        FROM users u
        JOIN seller_profiles sp ON sp.seller_id = u.user_id
@@ -410,15 +449,9 @@ export function createAuthRouter(deps: AuthRouterDeps): Router {
       res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Seller profile not found.' } });
       return;
     }
-    const dobStr =
-      row.dob instanceof Date
-        ? row.dob.toISOString().slice(0, 10)
-        : row.dob
-          ? String(row.dob).slice(0, 10)
-          : '';
     res.status(200).json({
       displayName: row.display_name,
-      dob: dobStr,
+      dob: row.dob ?? '',
       gender: row.gender ?? '',
       city: row.city ?? '',
       state: row.state ?? '',
@@ -531,11 +564,21 @@ export function createAuthRouter(deps: AuthRouterDeps): Router {
     }
 
     const genericMsg = 'If this contact can be used, you will receive a verification code.';
+    const purpose = req.body?.purpose === 'LOGIN' ? 'LOGIN' : 'REGISTER';
     const managerMatch = await pool.query(
       'SELECT 1 FROM seller_profiles WHERE managed_by_flag = TRUE AND manager_mobile = $1 LIMIT 1',
       [target],
     );
-    if (managerMatch.rows.length === 0) {
+    if (purpose === 'LOGIN') {
+      const existing = await pool.query(
+        'SELECT 1 FROM users WHERE (LOWER(email) = LOWER($1) OR mobile = $1) AND account_status = $2 LIMIT 1',
+        [target, 'ACTIVE'],
+      );
+      if (existing.rows.length === 0 && managerMatch.rows.length === 0) {
+        res.status(200).json({ message: genericMsg });
+        return;
+      }
+    } else if (managerMatch.rows.length === 0) {
       const existing = await pool.query(
         'SELECT 1 FROM users WHERE LOWER(email) = LOWER($1) OR mobile = $1',
         [target],
@@ -569,6 +612,76 @@ export function createAuthRouter(deps: AuthRouterDeps): Router {
       return;
     }
     res.status(200).json({ verified: true });
+  });
+
+  router.post('/auth/otp/login', async (req: Request, res: Response) => {
+    const mobile = String(req.body?.mobile ?? '').trim();
+    const otpCode = String(req.body?.otpCode ?? '').trim();
+    if (!mobile || !otpCode) {
+      res.status(400).json({ error: { code: 'VALIDATION_ERROR', message: 'Mobile number and OTP code are required.' } });
+      return;
+    }
+    const otpResult = await verifyAndConsumeOtp(pool, mobile, otpCode);
+    if (!otpResult.ok) {
+      res.status(otpResult.status).json({ error: { code: otpResult.code, message: otpResult.message } });
+      return;
+    }
+
+    const userRes = await pool.query<{
+      user_id: string;
+      role: 'ADMIN' | 'BUYER' | 'SELLER';
+      account_status: string;
+    }>(
+      'SELECT user_id, role, account_status FROM users WHERE mobile = $1 LIMIT 1',
+      [mobile],
+    );
+    const user = userRes.rows[0];
+    if (!user || user.account_status !== 'ACTIVE' || user.role === 'ADMIN') {
+      res.status(401).json({ error: { code: 'INVALID_CREDENTIALS', message: 'Invalid mobile login or account requires password + MFA.' } });
+      return;
+    }
+
+    let rbacRole: RbacRole = user.role === 'BUYER' ? 'BUYER' : 'SELLER_OTHER';
+    let verificationState: string | undefined;
+    if (user.role === 'SELLER') {
+      const spRes = await pool.query<{ verification_state: string }>(
+        'SELECT verification_state FROM seller_profiles WHERE seller_id = $1',
+        [user.user_id],
+      );
+      verificationState = spRes.rows[0]?.verification_state;
+      if (verificationState === 'APPROVED') {
+        rbacRole = 'SELLER_APPROVED';
+      }
+    }
+
+    const accessToken = signAccessToken(
+      { sub: user.user_id, role: rbacRole, mfaVerified: false },
+      jwtSecret,
+    );
+    const refreshToken = generateRefreshToken();
+    const refreshExpires = new Date(Date.now() + REFRESH_TOKEN_TTL_DAYS * 86400_000);
+    await pool.query(
+      'INSERT INTO refresh_tokens (user_id, token_hash, expires_at) VALUES ($1, $2, $3)',
+      [user.user_id, hashToken(refreshToken), refreshExpires],
+    );
+
+    await writeAuditLog(pool, {
+      actorId: user.user_id,
+      actorRole: rbacRole,
+      action: 'LOGIN_SUCCESS',
+      targetType: 'USER',
+      targetId: user.user_id,
+      ipAddress: req.ip ?? null,
+      requestId: req.requestId ?? null,
+    });
+
+    res.status(200).json({
+      accessToken,
+      refreshToken,
+      role: rbacRole,
+      userId: user.user_id,
+      verificationState,
+    });
   });
 
   router.post('/auth/login', async (req: Request, res: Response) => {

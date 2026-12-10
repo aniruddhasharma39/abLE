@@ -45,6 +45,7 @@ export default function JoinSellerPage() {
   const [consentAccount, setConsentAccount] = useState(false);
   const [captcha, setCaptcha] = useState<CaptchaData | null>(null);
   const [captchaAnswer, setCaptchaAnswer] = useState('');
+  const [otpCode, setOtpCode] = useState('');
   const [verificationState, setVerificationState] = useState<string>('DRAFT');
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [statusMsg, setStatusMsg] = useState('');
@@ -151,6 +152,26 @@ export default function JoinSellerPage() {
     setStatusMsg(t('onboarding.draftSaved'));
   };
 
+  const handleRequestOtp = async () => {
+    const target = mobile.trim() || email.trim();
+    if (!target) {
+      setErrors({ contact: t('onboarding.contactRequired') });
+      setTimeout(() => errorSummaryRef.current?.focus(), 0);
+      return;
+    }
+    setErrors({});
+    try {
+      const res = await apiFetch<{ message: string }>('/auth/otp/request', {
+        method: 'POST',
+        body: JSON.stringify({ target, purpose: 'REGISTER' }),
+      });
+      setStatusMsg(`${res.message} ${t('onboarding.otpSentHint')}`);
+    } catch (err) {
+      setErrors({ form: err instanceof Error ? err.message : 'Failed to send OTP' });
+      setTimeout(() => errorSummaryRef.current?.focus(), 0);
+    }
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const token = window.localStorage.getItem('divyang_token');
@@ -206,6 +227,7 @@ export default function JoinSellerPage() {
             mobile: mobile || undefined,
             email: email || undefined,
             password: password || undefined,
+            otpCode: otpCode.trim() || undefined,
             managedByFlag,
             managerName: managedByFlag ? managerName : undefined,
             managerRelation: managedByFlag ? managerRelation : undefined,
@@ -290,6 +312,19 @@ export default function JoinSellerPage() {
               <label htmlFor="seller-mobile">{t('onboarding.mobile')}</label>
               <input id="seller-mobile" type="tel" value={mobile} onChange={(e) => setMobile(e.target.value)} />
             </div>
+            {!window.localStorage.getItem('divyang_token') && (
+              <>
+                <div className="field">
+                  <button type="button" onClick={handleRequestOtp}>
+                    {t('onboarding.requestOtp')}
+                  </button>
+                </div>
+                <div className="field">
+                  <label htmlFor="seller-otp">{t('onboarding.otpLabel')}</label>
+                  <input id="seller-otp" type="text" value={otpCode} onChange={(e) => setOtpCode(e.target.value)} />
+                </div>
+              </>
+            )}
             <div className="field">
               <label htmlFor="seller-password">{t('auth.password')}</label>
               <input id="seller-password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} />
