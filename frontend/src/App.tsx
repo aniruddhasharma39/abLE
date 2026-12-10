@@ -65,6 +65,10 @@ const PublicSellerProfilePage = lazy(() => import('./pages/PublicSellerProfilePa
 const ListingDetailPage = lazy(() => import('./pages/ListingDetailPage'));
 const AdminVerificationsPage = lazy(() => import('./pages/AdminVerificationsPage'));
 const AdminCategoriesPage = lazy(() => import('./pages/AdminCategoriesPage'));
+const AdminModerationPage = lazy(() => import('./pages/AdminModerationPage'));
+const AdminUsersPage = lazy(() => import('./pages/AdminUsersPage'));
+const AdminAnalyticsPage = lazy(() => import('./pages/AdminAnalyticsPage'));
+const AdminAuditLogsPage = lazy(() => import('./pages/AdminAuditLogsPage'));
 
 const AccessibilityPage = lazy(async () => ({
   default: function AccessibilityPage() {
@@ -169,6 +173,10 @@ export function AppShell() {
             <Link to="/buyer/inquiries">{t('nav.buyerInquiries')}</Link>
             <Link to="/settings/notifications">{t('nav.notificationSettings')}</Link>
             <Link to="/settings/consent">{t('nav.consentSettings')}</Link>
+            <Link to="/admin/moderation">{t('nav.adminModeration')}</Link>
+            <Link to="/admin/users">{t('nav.adminUsers')}</Link>
+            <Link to="/admin/analytics">{t('nav.adminAnalytics')}</Link>
+            <Link to="/admin/audit-logs">{t('nav.adminAuditLogs')}</Link>
             {import.meta.env.DEV && <Link to="/dev/outbox">{t('nav.devOutbox')}</Link>}
           </div>
           <div className="nav-links">
@@ -278,6 +286,38 @@ export function AppShell() {
               element={
                 <RequireCapability capability="approve_reject_seller">
                   <AdminVerificationsPage />
+                </RequireCapability>
+              }
+            />
+            <Route
+              path="/admin/moderation"
+              element={
+                <RequireCapability capability="moderate_reports_listings">
+                  <AdminModerationPage />
+                </RequireCapability>
+              }
+            />
+            <Route
+              path="/admin/users"
+              element={
+                <RequireCapability capability="manage_user_status">
+                  <AdminUsersPage />
+                </RequireCapability>
+              }
+            />
+            <Route
+              path="/admin/analytics"
+              element={
+                <RequireCapability capability="view_analytics">
+                  <AdminAnalyticsPage />
+                </RequireCapability>
+              }
+            />
+            <Route
+              path="/admin/audit-logs"
+              element={
+                <RequireCapability capability="read_audit_log">
+                  <AdminAuditLogsPage />
                 </RequireCapability>
               }
             />

@@ -3,7 +3,7 @@ import { Router, type Request, type Response } from 'express';
 import type { Pool } from 'pg';
 import { z } from 'zod';
 import { writeAuditLog } from '../audit/logger.js';
-import { requireCapability } from '../middleware/auth.js';
+import { requireAdminScope, requireCapability } from '../middleware/auth.js';
 import { parseAndValidateEmbedUrl } from '../media/embeds.js';
 import { devContentScreener, type ContentModerationScreener } from '../moderation/screen.js';
 import { rebuildSearchIndex, syncListingInSearchIndex } from '../search/service.js';
@@ -129,6 +129,7 @@ export function createCatalogueRouter(deps: CatalogueRouterDeps): Router {
   router.post(
     '/admin/categories',
     requireCapability(pool, 'moderate_reports_listings'),
+    requireAdminScope(pool, ['MODERATOR', 'SUPER_ADMIN']),
     async (req: Request, res: Response) => {
       const parsed = categoryCreateSchema.safeParse(req.body);
       if (!parsed.success) {
@@ -165,6 +166,7 @@ export function createCatalogueRouter(deps: CatalogueRouterDeps): Router {
   router.patch(
     '/admin/categories/:id',
     requireCapability(pool, 'moderate_reports_listings'),
+    requireAdminScope(pool, ['MODERATOR', 'SUPER_ADMIN']),
     async (req: Request, res: Response) => {
       const parsed = categoryPatchSchema.safeParse(req.body);
       if (!parsed.success) {
@@ -707,6 +709,7 @@ export function createCatalogueRouter(deps: CatalogueRouterDeps): Router {
   router.post(
     '/admin/listings/:id/restore',
     requireCapability(pool, 'moderate_reports_listings'),
+    requireAdminScope(pool, ['MODERATOR', 'SUPER_ADMIN']),
     async (req: Request, res: Response) => {
       const id = String(req.params.id ?? '');
       const upd = await pool.query(

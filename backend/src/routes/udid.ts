@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import { Router, type Request, type Response } from 'express';
 import type { Pool } from 'pg';
 import { z } from 'zod';
-import { requireCapability } from '../middleware/auth.js';
+import { requireAdminScope, requireCapability } from '../middleware/auth.js';
 import {
   IllegalStateTransitionError,
   transitionSellerState,
@@ -241,6 +241,7 @@ export function createUdidRouter(deps: UdidRouterDeps): Router {
   router.get(
     '/admin/verifications',
     requireCapability(pool, 'approve_reject_seller'),
+    requireAdminScope(pool, ['REVIEWER', 'SUPER_ADMIN']),
     async (req: Request, res: Response) => {
       const stateFilter = req.query.state ? String(req.query.state) : 'SUBMITTED';
       const rows = await pool.query<{
@@ -276,6 +277,7 @@ export function createUdidRouter(deps: UdidRouterDeps): Router {
   router.post(
     '/admin/verifications/:id/signed-url',
     requireCapability(pool, 'view_udid_documents'),
+    requireAdminScope(pool, ['REVIEWER', 'SUPER_ADMIN']),
     async (req: Request, res: Response) => {
       const id = String(req.params.id ?? '');
       const { exp, sig } = createSignedDocToken(id, req.authUser!.userId, jwtSecret, 300);
@@ -298,6 +300,7 @@ export function createUdidRouter(deps: UdidRouterDeps): Router {
   router.get(
     '/admin/verifications/:id/document',
     requireCapability(pool, 'view_udid_documents'),
+    requireAdminScope(pool, ['REVIEWER', 'SUPER_ADMIN']),
     async (req: Request, res: Response) => {
       const id = String(req.params.id ?? '');
       const exp = Number(req.query.exp ?? 0);
@@ -325,6 +328,7 @@ export function createUdidRouter(deps: UdidRouterDeps): Router {
   router.post(
     '/admin/verifications/:id/decision',
     requireCapability(pool, 'approve_reject_seller'),
+    requireAdminScope(pool, ['REVIEWER', 'SUPER_ADMIN']),
     async (req: Request, res: Response) => {
       const id = String(req.params.id ?? '');
       const parsed = decisionSchema.safeParse(req.body);

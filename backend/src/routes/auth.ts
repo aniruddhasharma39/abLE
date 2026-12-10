@@ -14,6 +14,7 @@ import { verifyTotpCode } from '../auth/mfa.js';
 import type { CaptchaProvider } from '../auth/captcha.js';
 import type { NotificationProvider } from '../notifications/provider.js';
 import { writeAuditLog } from '../audit/logger.js';
+import { isAdminScopeAllowedForCapability, type AdminScope } from '../middleware/auth.js';
 import { ALL_CAPABILITIES, authorize, type Capability, type RbacRole } from '../rbac/matrix.js';
 
 const NOTICE_VERSION = '2026-12-01';
@@ -701,11 +702,12 @@ export function createAuthRouter(deps: AuthRouterDeps): Router {
     const userRes = await pool.query<{
       user_id: string;
       role: 'ADMIN' | 'BUYER' | 'SELLER';
+      admin_scope?: AdminScope | null;
       password_hash: string | null;
       account_status: string;
       mfa_secret_enc: string | null;
     }>(
-      'SELECT user_id, role, password_hash, account_status, mfa_secret_enc FROM users WHERE LOWER(email) = $1',
+      'SELECT user_id, role, password_hash, account_status, mfa_secret_enc, admin_scope FROM users WHERE LOWER(email) = $1',
       [email],
     );
     const user = userRes.rows[0];
@@ -787,12 +789,16 @@ export function createAuthRouter(deps: AuthRouterDeps): Router {
       requestId: req.requestId ?? null,
     });
 
+    const adminScope: AdminScope | null =
+      user.role === 'ADMIN' ? (user.admin_scope ?? 'SUPER_ADMIN') : null;
+
     res.status(200).json({
       accessToken,
       refreshToken,
       role: rbacRole,
       userId: user.user_id,
       verificationState,
+      adminScope,
     });
   });
 
@@ -985,15 +991,19 @@ export function createAuthRouter(deps: AuthRouterDeps): Router {
     const capability = rawCap as Capability;
     const role: RbacRole = req.authUser?.role ?? 'GUEST';
     const isSellerSelf = role === 'SELLER_APPROVED' || role === 'SELLER_OTHER';
-    const allowed = authorize(role, capability, {
+    const capAllowed = authorize(role, capability, {
       isOwner: isSellerSelf,
       isDraftOnly: role === 'SELLER_OTHER',
     });
+    const scopeAllowed =
+      role !== 'ADMIN' || isAdminScopeAllowedForCapability(capability, req.authUser?.adminScope);
+    const allowed = capAllowed && scopeAllowed;
     if (!allowed) {
       await writeAuditLog(pool, {
         actorId: req.authUser?.userId ?? null,
         onBehalfOfId: req.authUser?.onBehalfOfId ?? null,
-        actorRole: role,
+        actorRole:
+          role === 'ADMIN' && req.authUser?.adminScope ? `ADMIN:${req.authUser.adminScope}` : role,
         action: `RBAC_DENIED:${capability}`,
         targetType: 'PAGE',
         targetId: String(req.query.path ?? req.path),
@@ -1009,7 +1019,11 @@ export function createAuthRouter(deps: AuthRouterDeps): Router {
       });
       return;
     }
-    res.status(200).json({ allowed: true, role });
+    res.status(200).json(
+      role === 'ADMIN'
+        ? { allowed: true, role, adminScope: req.authUser?.adminScope ?? 'SUPER_ADMIN' }
+        : { allowed: true, role },
+    );
   });
 
   router.post('/auth/password-reset/request', async (req: Request, res: Response) => {

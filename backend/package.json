@@ -13,7 +13,8 @@
     "seed:10k": "tsx src/db/seed10k.ts",
     "jobs:expiry": "tsx src/jobs/expiry.ts",
     "jobs:search-sync": "tsx src/jobs/syncSearch.ts",
-    "jobs:inquiries": "tsx src/jobs/inquiries.ts"
+    "jobs:inquiries": "tsx src/jobs/inquiries.ts",
+    "jobs:audit-verify": "tsx src/audit/verify.ts"
   },
   "dependencies": {
     "argon2": "^0.45.2",

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { apiFetch } from '../api/client';
+import { ReportButton } from '../components/ReportButton';
 
 interface SellerInquiryItem {
   inquiryId: string;
@@ -163,6 +164,7 @@ export default function SellerInquiriesPage() {
                 {t('inquiries.blockBtn')}
               </button>
             </div>
+            <ReportButton targetType="INQUIRY" targetId={inq.inquiryId} />
           </article>
         ))}
       </div>

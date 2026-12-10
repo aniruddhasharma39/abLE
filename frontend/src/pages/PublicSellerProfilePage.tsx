@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { apiFetch } from '../api/client';
 import { InquiryForm } from '../components/InquiryForm';
+import { ReportButton } from '../components/ReportButton';
 
 interface PublicProfileData {
   isLimitedCard: boolean;
@@ -268,6 +269,7 @@ export default function PublicSellerProfilePage() {
       </section>
 
       <InquiryForm sellerId={profile.sellerId} />
+      <ReportButton targetType="PROFILE" targetId={profile.sellerId} />
     </section>
   );
 }

@@ -39,11 +39,17 @@ export default function LoginPage() {
     refreshToken?: string;
     role?: string;
     verificationState?: string;
+    adminScope?: string | null;
   }) => {
     if (!res.accessToken) return;
     window.localStorage.setItem('divyang_token', res.accessToken);
     if (res.refreshToken) {
       window.localStorage.setItem('divyang_refresh_token', res.refreshToken);
+    }
+    if (res.adminScope) {
+      window.localStorage.setItem('divyang_admin_scope', res.adminScope);
+    } else {
+      window.localStorage.removeItem('divyang_admin_scope');
     }
     setMessage(t('auth.loginSuccess'));
     if (res.role === 'SELLER_OTHER' && res.verificationState === 'DRAFT') {
@@ -51,7 +57,11 @@ export default function LoginPage() {
     } else if (res.role === 'SELLER_APPROVED') {
       navigate('/seller/profile');
     } else if (res.role === 'ADMIN') {
-      navigate('/admin/verifications');
+      if (res.adminScope === 'MODERATOR') {
+        navigate('/admin/moderation');
+      } else {
+        navigate('/admin/verifications');
+      }
     }
   };
 

@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { apiFetch } from '../api/client';
 import { Disclaimer } from '../components/Disclaimer';
 import { InquiryForm } from '../components/InquiryForm';
+import { ReportButton } from '../components/ReportButton';
 
 interface ListingDetailDto {
   listingId: string;
@@ -153,11 +154,14 @@ export default function ListingDetailPage() {
       </div>
 
       {!listing.isLimitedCard && (
-        <InquiryForm
-          sellerId={listing.sellerId}
-          listingId={listing.listingId}
-          listingType={listing.type}
-        />
+        <>
+          <InquiryForm
+            sellerId={listing.sellerId}
+            listingId={listing.listingId}
+            listingType={listing.type}
+          />
+          <ReportButton targetType="LISTING" targetId={listing.listingId} />
+        </>
       )}
 
       <div style={{ marginTop: '16px' }}>
