@@ -132,7 +132,7 @@ header {
   border: 1px solid var(--border);
 }
 
-.nav-links a {
+header .nav-links a {
   padding: 8px 12px;
   font-size: 0.9375rem;
   font-weight: 500;
@@ -142,12 +142,12 @@ header {
   transition: background-color 0.15s ease, color 0.15s ease;
 }
 
-.nav-links a:hover {
+header .nav-links a:hover {
   background: var(--surface-alt);
   color: var(--accent);
 }
 
-.nav-links a[aria-current='page'] {
+header .nav-links a[aria-current='page'] {
   background: var(--accent);
   color: var(--accent-fg);
   font-weight: 600;
@@ -481,7 +481,8 @@ footer {
   margin-bottom: 8px;
 }
 
-.status-pill {
+.status-pill,
+.badge {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -489,6 +490,26 @@ footer {
   border: 1px solid var(--border);
   border-radius: 999px;
   font-size: 0.875rem;
+  font-weight: 600;
+  background: var(--surface-alt);
+  color: var(--fg);
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+th,
+td {
+  padding: 10px 12px;
+  text-align: left;
+  border-bottom: 1px solid var(--border);
+  vertical-align: top;
+}
+
+th {
+  background: var(--surface-alt);
   font-weight: 600;
 }
 
