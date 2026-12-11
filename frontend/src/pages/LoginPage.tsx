@@ -230,8 +230,11 @@ export default function LoginPage() {
         )}
         <div style={{ marginTop: '12px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
           {!mfaStep && mode === 'PASSWORD' && (
-            <Link to="/forgot-password">{t('auth.forgotPassword')}</Link>
+            <div>
+              <Link to="/forgot-password">{t('auth.forgotPassword')}</Link>
+            </div>
           )}
+          <hr className="form-divider" />
           {mode !== 'MOBILE_OTP' && (
             <button
               type="button"

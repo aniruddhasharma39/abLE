@@ -230,6 +230,9 @@ function NavHeader({
   return (
     <header>
       <nav className="nav-bar" aria-label={t('app.title')}>
+        <Link to="/" className="nav-brand">
+          abLE
+        </Link>
         <div className="nav-links">
           <NavLink to="/" end>
             {t('nav.home')}
@@ -270,7 +273,7 @@ function NavHeader({
             {i18n.language === 'hi' ? t('nav.switchToEnglish') : t('nav.switchToHindi')}
           </button>
           <button type="button" onClick={onToggleHighContrast} aria-pressed={highContrast}>
-            {t('nav.highContrast')}
+            {t('nav.highContrast')}: {highContrast ? 'On' : 'Off'}
           </button>
           <label htmlFor="text-size-select">{t('nav.textSizeLabel')}</label>
           <select

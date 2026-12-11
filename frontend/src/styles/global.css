@@ -100,10 +100,23 @@ body {
 }
 
 header {
+  position: sticky;
+  top: 0;
+  z-index: 100;
   border-bottom: 1px solid var(--border);
   background: var(--surface);
   box-shadow: var(--shadow-sm);
   padding: 12px clamp(16px, 4vw, 48px);
+}
+
+.nav-brand {
+  font-size: 1.25rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--accent);
+  text-decoration: none;
+  padding: 6px 10px 6px 0;
+  min-width: 0;
 }
 
 .nav-bar {
@@ -237,17 +250,26 @@ textarea {
 a,
 button,
 select {
-  min-width: 44px;
-  padding: 8px 14px;
+  min-height: 44px;
   display: inline-flex;
   align-items: center;
-  justify-content: center;
   cursor: pointer;
+}
+
+button,
+select,
+.btn-primary,
+.btn-secondary {
+  min-width: 44px;
+  padding: 8px 14px;
+  justify-content: center;
 }
 
 a {
   color: var(--accent);
   text-decoration: underline;
+  padding: 0;
+  justify-content: flex-start;
 }
 
 button,
@@ -363,6 +385,43 @@ main {
   box-shadow: var(--shadow-sm);
 }
 
+.search-filter-card {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 20px;
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.search-filter-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 14px 16px;
+  align-items: end;
+}
+
+.search-filter-grid .field,
+.search-filter-grid .checkbox-field {
+  margin-bottom: 0;
+}
+
+.search-filter-actions {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+
+.form-divider {
+  border: 0;
+  border-top: 1px solid var(--border);
+  margin: 8px 0;
+}
+
 .field {
   margin-bottom: 16px;
   display: flex;
@@ -447,12 +506,29 @@ footer {
 }
 
 .portfolio-thumb {
-  max-width: 100%;
-  height: auto;
-  max-height: 220px;
+  width: 100%;
+  height: 180px;
   object-fit: cover;
+  background: var(--surface-alt);
   border-radius: 6px;
   border: 1px solid var(--border);
+  margin-bottom: 10px;
+}
+
+.img-placeholder {
+  width: 100%;
+  height: 180px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 12px;
+  background: var(--surface-alt);
+  border: 1px dashed var(--border);
+  border-radius: 6px;
+  color: var(--muted);
+  font-size: 0.875rem;
+  margin-bottom: 10px;
 }
 
 .cover-banner {

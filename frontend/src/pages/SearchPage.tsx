@@ -2,7 +2,25 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { apiFetch } from '../api/client';
-import { Disclaimer } from '../components/Disclaimer';
+
+function SearchCardImage({ url, altText }: { url: string; altText: string }) {
+  const [failed, setFailed] = useState(false);
+  if (failed || !url) {
+    return (
+      <div className="img-placeholder" role="img" aria-label={altText}>
+        {altText}
+      </div>
+    );
+  }
+  return (
+    <img
+      src={url}
+      alt={altText}
+      className="portfolio-thumb"
+      onError={() => setFailed(true)}
+    />
+  );
+}
 
 interface CategoryOption {
   categoryId: string;
@@ -176,7 +194,8 @@ export default function SearchPage() {
     <section aria-labelledby="search-heading">
       <h1 id="search-heading">{t('search.heading')}</h1>
 
-      <form className="form-card" onSubmit={handleSubmit} role="search">
+      <form className="search-filter-card" onSubmit={handleSubmit} role="search">
+        <div className="search-filter-grid">
         <div className="field">
           <label htmlFor="srch-q">{t('search.queryLabel')}</label>
           <input id="srch-q" type="search" value={q} onChange={(e) => setQ(e.target.value)} />
@@ -253,7 +272,7 @@ export default function SearchPage() {
             <option value="recent_active">{t('search.sortRecentActive')}</option>
           </select>
           {!userCity.trim() && (
-            <div>
+            <div style={{ marginTop: '6px' }}>
               <small>{t('search.nearestDisabledHint')}</small>{' '}
               <button type="button" onClick={handleEnableLocation}>
                 {t('search.enableLocationBtn')}
@@ -261,11 +280,14 @@ export default function SearchPage() {
             </div>
           )}
         </div>
-        <div className="nav-links">
-          <button type="submit">{t('search.submitBtn')}</button>
-          <button type="button" onClick={handleClear}>
-            {t('search.clearBtn')}
-          </button>
+        <div className="search-filter-actions">
+          <div className="nav-links">
+            <button type="submit">{t('search.submitBtn')}</button>
+            <button type="button" onClick={handleClear}>
+              {t('search.clearBtn')}
+            </button>
+          </div>
+        </div>
         </div>
       </form>
 
@@ -323,7 +345,7 @@ export default function SearchPage() {
           {results.items.map((item) => (
             <article key={item.listingId} className="card">
               {item.firstImage && (
-                <img src={item.firstImage.url} alt={item.firstImage.altText} className="portfolio-thumb" />
+                <SearchCardImage url={item.firstImage.url} altText={item.firstImage.altText} />
               )}
               <h3>
                 <Link to={`/l/${item.listingId}`}>{item.title}</Link>
@@ -369,10 +391,6 @@ export default function SearchPage() {
           )}
         </nav>
       )}
-
-      <div style={{ marginTop: '20px' }}>
-        <Disclaimer />
-      </div>
     </section>
   );
 }
