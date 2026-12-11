@@ -2,7 +2,6 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { test, expect, type Page } from '@playwright/test';
 
-test.use({ channel: 'chrome' });
 
 const SCREENSHOT_DIR =
   'C:\\Users\\KRISHNA KHIRBADODIYA\\.gemini\\antigravity\\brain\\8e0241a7-f17d-4950-9911-706e874cd5c9\\scratch';
@@ -53,6 +52,7 @@ async function loginAsApprovedSeller(page: Page) {
 }
 
 test.describe.serial('Phase 3 Group 1 — Seller Profile Creation, Gallery & Media (T3-01..T3-06)', () => {
+  test.skip(Boolean(process.env.CI), 'Requires live backend and PostgreSQL');
   test.beforeAll(() => {
     ensureScreenshotDir();
   });
