@@ -1,9 +1,31 @@
 import { Suspense, lazy, useEffect, useState } from 'react';
-import { BrowserRouter, Link, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, Link, NavLink, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { apiFetch } from './api/client';
 import { Disclaimer } from './components/Disclaimer';
 import { RequireCapability } from './components/RequireCapability';
+
+interface AuthSession {
+  isLoggedIn: boolean;
+  role: string | null;
+}
+
+function getAuthSession(): AuthSession {
+  if (typeof window === 'undefined') return { isLoggedIn: false, role: null };
+  const token = window.localStorage.getItem('divyang_token');
+  if (!token) return { isLoggedIn: false, role: null };
+  try {
+    const parts = token.split('.');
+    const payloadPart = parts[1];
+    if (parts.length !== 3 || !payloadPart) return { isLoggedIn: true, role: null };
+    const payload = JSON.parse(window.atob(payloadPart.replace(/-/g, '+').replace(/_/g, '/'))) as {
+      role?: string;
+    };
+    return { isLoggedIn: true, role: payload.role ?? null };
+  } catch {
+    return { isLoggedIn: true, role: null };
+  }
+}
 
 const HomePage = lazy(async () => ({
   default: function HomePage() {
@@ -14,17 +36,29 @@ const HomePage = lazy(async () => ({
           <span className="hero-badge">{t('home.badge')}</span>
           <h1 id="home-heading">{t('home.heading')}</h1>
           <p>{t('home.subtitle')}</p>
+          <div className="hero-actions">
+            <Link to="/search" className="btn-primary">
+              {t('nav.search')}
+            </Link>
+            <Link to="/login" className="btn-secondary">
+              {t('nav.login')}
+            </Link>
+          </div>
         </div>
         <div className="card-grid">
           <article className="card">
             <h2>{t('home.buyerCardTitle')}</h2>
             <p>{t('home.buyerCardBody')}</p>
-            <Link to="/join/buyer">{t('nav.joinBuyer')}</Link>
+            <Link to="/join/buyer" className="btn-primary">
+              {t('nav.joinBuyer')}
+            </Link>
           </article>
           <article className="card">
             <h2>{t('home.sellerCardTitle')}</h2>
             <p>{t('home.sellerCardBody')}</p>
-            <Link to="/join/seller">{t('nav.joinSeller')}</Link>
+            <Link to="/join/seller" className="btn-primary">
+              {t('nav.joinSeller')}
+            </Link>
           </article>
         </div>
         <h2 style={{ marginTop: '32px' }}>{t('home.howItWorksHeading')}</h2>
@@ -151,6 +185,108 @@ export function AppShell() {
     setSessionVersion((v) => v + 1);
   };
 
+interface NavHeaderProps {
+  highContrast: boolean;
+  onToggleHighContrast: () => void;
+  textSize: TextSize;
+  onChangeTextSize: (size: TextSize) => void;
+  onToggleLanguage: () => void;
+}
+
+function NavHeader({
+  highContrast,
+  onToggleHighContrast,
+  textSize,
+  onChangeTextSize,
+  onToggleLanguage,
+}: NavHeaderProps) {
+  const { t, i18n } = useTranslation();
+  const location = useLocation();
+  const navigate = useNavigate();
+  const [auth, setAuth] = useState<AuthSession>(() => getAuthSession());
+
+  useEffect(() => {
+    setAuth(getAuthSession());
+  }, [location.pathname]);
+
+  useEffect(() => {
+    const onStorage = () => setAuth(getAuthSession());
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, []);
+
+  const handleLogout = () => {
+    window.localStorage.removeItem('divyang_token');
+    window.localStorage.removeItem('divyang_refresh_token');
+    window.localStorage.removeItem('divyang_admin_scope');
+    setAuth({ isLoggedIn: false, role: null });
+    navigate('/');
+  };
+
+  const isBuyer = auth.role === 'BUYER';
+  const isSeller = auth.role === 'SELLER_APPROVED' || auth.role === 'SELLER_OTHER';
+  const isAdmin = auth.role === 'ADMIN';
+
+  return (
+    <header>
+      <nav className="nav-bar" aria-label={t('app.title')}>
+        <div className="nav-links">
+          <NavLink to="/" end>
+            {t('nav.home')}
+          </NavLink>
+          <NavLink to="/search">{t('nav.search')}</NavLink>
+          {!auth.isLoggedIn && <NavLink to="/login">{t('nav.login')}</NavLink>}
+          {isSeller && (
+            <>
+              <NavLink to="/seller/profile">{t('nav.sellerProfile')}</NavLink>
+              <NavLink to="/seller/listings">{t('nav.sellerListings')}</NavLink>
+              <NavLink to="/seller/inquiries">{t('nav.sellerInquiries')}</NavLink>
+            </>
+          )}
+          {isBuyer && <NavLink to="/buyer/inquiries">{t('nav.buyerInquiries')}</NavLink>}
+          {auth.isLoggedIn && (
+            <>
+              <NavLink to="/settings/notifications">{t('nav.notificationSettings')}</NavLink>
+              <NavLink to="/settings/consent">{t('nav.consentSettings')}</NavLink>
+            </>
+          )}
+          {isAdmin && (
+            <>
+              <NavLink to="/admin/moderation">{t('nav.adminModeration')}</NavLink>
+              <NavLink to="/admin/users">{t('nav.adminUsers')}</NavLink>
+              <NavLink to="/admin/analytics">{t('nav.adminAnalytics')}</NavLink>
+              <NavLink to="/admin/audit-logs">{t('nav.adminAuditLogs')}</NavLink>
+            </>
+          )}
+          {import.meta.env.DEV && <NavLink to="/dev/outbox">{t('nav.devOutbox')}</NavLink>}
+        </div>
+        <div className="nav-utils">
+          {auth.isLoggedIn && (
+            <button type="button" className="btn-secondary" onClick={handleLogout}>
+              {t('nav.logout')}
+            </button>
+          )}
+          <button type="button" onClick={onToggleLanguage}>
+            {i18n.language === 'hi' ? t('nav.switchToEnglish') : t('nav.switchToHindi')}
+          </button>
+          <button type="button" onClick={onToggleHighContrast} aria-pressed={highContrast}>
+            {t('nav.highContrast')}
+          </button>
+          <label htmlFor="text-size-select">{t('nav.textSizeLabel')}</label>
+          <select
+            id="text-size-select"
+            value={textSize}
+            onChange={(e) => onChangeTextSize(e.target.value as TextSize)}
+          >
+            <option value="normal">{t('nav.textNormal')}</option>
+            <option value="large">{t('nav.textLarge')}</option>
+            <option value="xlarge">{t('nav.textXLarge')}</option>
+          </select>
+        </div>
+      </nav>
+    </header>
+  );
+}
   const toggleLanguage = () => {
     const nextLng = i18n.language === 'hi' ? 'en' : 'hi';
     void i18n.changeLanguage(nextLng);
@@ -161,48 +297,13 @@ export function AppShell() {
       <a href="#main-content" className="skip-link">
         {t('app.skipToContent')}
       </a>
-      <header>
-        <nav className="nav-bar" aria-label={t('app.title')}>
-          <div className="nav-links">
-            <Link to="/">{t('nav.home')}</Link>
-            <Link to="/search">{t('nav.search')}</Link>
-            <Link to="/login">{t('nav.login')}</Link>
-            <Link to="/seller/profile">{t('nav.sellerProfile')}</Link>
-            <Link to="/seller/listings">{t('nav.sellerListings')}</Link>
-            <Link to="/seller/inquiries">{t('nav.sellerInquiries')}</Link>
-            <Link to="/buyer/inquiries">{t('nav.buyerInquiries')}</Link>
-            <Link to="/settings/notifications">{t('nav.notificationSettings')}</Link>
-            <Link to="/settings/consent">{t('nav.consentSettings')}</Link>
-            <Link to="/admin/moderation">{t('nav.adminModeration')}</Link>
-            <Link to="/admin/users">{t('nav.adminUsers')}</Link>
-            <Link to="/admin/analytics">{t('nav.adminAnalytics')}</Link>
-            <Link to="/admin/audit-logs">{t('nav.adminAuditLogs')}</Link>
-            {import.meta.env.DEV && <Link to="/dev/outbox">{t('nav.devOutbox')}</Link>}
-          </div>
-          <div className="nav-links">
-            <button type="button" onClick={toggleLanguage}>
-              {i18n.language === 'hi' ? t('nav.switchToEnglish') : t('nav.switchToHindi')}
-            </button>
-            <button
-              type="button"
-              onClick={() => setHighContrast((prev) => !prev)}
-              aria-pressed={highContrast}
-            >
-              {t('nav.highContrast')}
-            </button>
-            <label htmlFor="text-size-select">{t('nav.textSizeLabel')}</label>
-            <select
-              id="text-size-select"
-              value={textSize}
-              onChange={(e) => setTextSize(e.target.value as TextSize)}
-            >
-              <option value="normal">{t('nav.textNormal')}</option>
-              <option value="large">{t('nav.textLarge')}</option>
-              <option value="xlarge">{t('nav.textXLarge')}</option>
-            </select>
-          </div>
-        </nav>
-      </header>
+      <NavHeader
+        highContrast={highContrast}
+        onToggleHighContrast={() => setHighContrast((prev) => !prev)}
+        textSize={textSize}
+        onChangeTextSize={setTextSize}
+        onToggleLanguage={toggleLanguage}
+      />
       <main id="main-content" tabIndex={-1}>
         {showTimeoutWarning && (
           <div className="error-summary" role="alert">
@@ -212,7 +313,7 @@ export function AppShell() {
             </button>
           </div>
         )}
-        <Suspense fallback={<p>{t('app.loading')}</p>}>
+        <Suspense fallback={<div className="loading-state" role="status">{t('app.loading')}</div>}>
           <Routes>
             <Route path="/" element={<HomePage />} />
             <Route path="/search" element={<SearchPage />} />
