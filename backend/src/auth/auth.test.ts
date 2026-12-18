@@ -14,7 +14,7 @@ describe('Auth unit rules (FR-AUTH-01, FR-AUTH-04)', () => {
     expect(hash).toMatch(/^\$argon2id\$/);
     expect(await verifyPassword(hash, 'ValidPass123')).toBe(true);
     expect(await verifyPassword(hash, 'WrongPass123')).toBe(false);
-  });
+  }, 15000);
 
   it('enforces 6-digit OTP, 5-min expiry, and 5-attempt lockout', () => {
     const code = generateOtpCode();

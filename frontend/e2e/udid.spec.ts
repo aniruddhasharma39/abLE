@@ -13,7 +13,9 @@ test.describe('Phase 2 UDID Verification Accessibility (FR-UDID-01..13, NFR-ACC-
       const enResults = await new AxeBuilder({ page }).analyze();
       expect(enResults.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical')).toEqual([]);
 
-      await page.getByRole('button', { name: 'हिन्दी' }).click();
+      await page.getByRole('button', { name: 'Display and language settings' }).click();
+      await page.getByRole('button', { name: /हिन्दी/ }).click();
+      await page.keyboard.press('Escape');
       await expect(page.locator('html')).toHaveAttribute('lang', 'hi');
 
       const hiResults = await new AxeBuilder({ page }).analyze();

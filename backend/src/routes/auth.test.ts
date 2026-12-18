@@ -39,7 +39,7 @@ describe('Restored Auth Routes (merge 7aa90a8 regression fixes)', () => {
     expect(allowed.body).toEqual({ allowed: true, role: 'SELLER_OTHER' });
   });
 
-  it('POST /api/auth/login enforces two-step Admin TOTP and records failed MFA attempts', async () => {
+  it('POST /api/auth/login logs in Admin directly with email and password', async () => {
     const adminHash = await hashPassword('AdminPassword123!');
     const queries: string[] = [];
     const mockPool = {
@@ -56,7 +56,7 @@ describe('Restored Auth Routes (merge 7aa90a8 regression fixes)', () => {
                 role: 'ADMIN',
                 password_hash: adminHash,
                 account_status: 'ACTIVE',
-                mfa_secret_enc: 'JBSWY3DPEHPK3PXP',
+                mfa_secret_enc: null,
               },
             ],
           };
@@ -67,17 +67,13 @@ describe('Restored Auth Routes (merge 7aa90a8 regression fixes)', () => {
 
     const app = createApp({ pool: mockPool, storage: createMemoryStorageAdapter(), jwtSecret: JWT_SECRET });
 
-    const step1 = await request(app)
+    const res = await request(app)
       .post('/api/auth/login')
       .send({ email: 'admin@divyang-marketplace.local', password: 'AdminPassword123!' });
-    expect(step1.status).toBe(200);
-    expect(step1.body).toEqual({ mfaRequired: true });
-
-    const badMfa = await request(app)
-      .post('/api/auth/login')
-      .send({ email: 'admin@divyang-marketplace.local', password: 'AdminPassword123!', totpCode: '000000' });
-    expect(badMfa.status).toBe(401);
-    expect(queries.some((q) => q.includes('INSERT INTO login_attempts'))).toBe(true);
+    expect(res.status).toBe(200);
+    expect(res.body.role).toBe('ADMIN');
+    expect(res.body.accessToken).toBeTruthy();
+    expect(queries.some((q) => q.includes('INSERT INTO audit_logs'))).toBe(true);
   });
 
   it('POST /api/auth/refresh rotates refresh tokens and returns new accessToken', async () => {

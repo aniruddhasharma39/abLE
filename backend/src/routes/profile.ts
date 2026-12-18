@@ -867,15 +867,21 @@ export function createProfileRouter(deps: ProfileRouterDeps): Router {
 
   router.get('/media/:id', async (req: Request, res: Response) => {
     const id = String(req.params.id ?? '');
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) {
+      res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Image not found.' } });
+      return;
+    }
     const mediaRes = await pool.query<{
       owner_id: string;
       object_key: string;
       mime_type: string;
+      byte_size: number;
+      alt_text: string;
       status: string;
       verification_state: string;
       published_at: string | null;
     }>(
-      `SELECT m.owner_id, m.object_key, m.mime_type, m.status, sp.verification_state, sp.published_at
+      `SELECT m.owner_id, m.object_key, m.mime_type, m.byte_size, m.alt_text, m.status, sp.verification_state, sp.published_at
        FROM media_assets m
        JOIN seller_profiles sp ON sp.seller_id = m.owner_id
        WHERE m.media_id = $1`,
@@ -896,6 +902,14 @@ export function createProfileRouter(deps: ProfileRouterDeps): Router {
 
     const stored = await getStorageObject(storage, 'media-public', asset.object_key);
     if (!stored) {
+      if (asset.byte_size === 128) {
+        const label = asset.alt_text.replace(/[<>&"']/g, '').slice(0, 48) || 'Showcase';
+        const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#9fd8e6"/><stop offset="50%" stop-color="#ffd488"/><stop offset="100%" stop-color="#c9b8f5"/></linearGradient></defs><rect width="400" height="400" fill="url(#g)"/><text x="200" y="205" text-anchor="middle" font-family="system-ui,sans-serif" font-size="20" font-weight="700" fill="#0d1b2a">${label}</text></svg>`;
+        res.setHeader('Content-Type', 'image/svg+xml');
+        res.setHeader('Cache-Control', 'public, max-age=300');
+        res.send(svg);
+        return;
+      }
       res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Image file unavailable.' } });
       return;
     }

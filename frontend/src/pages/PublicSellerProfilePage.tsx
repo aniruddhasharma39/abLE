@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { apiFetch } from '../api/client';
 import { InquiryForm } from '../components/InquiryForm';
 import { ReportButton } from '../components/ReportButton';
+import { useToast } from '../components/ToastContext';
 
 interface PublicProfileData {
   isLimitedCard: boolean;
@@ -56,11 +57,16 @@ export default function PublicSellerProfilePage() {
   const { slug } = useParams<{ slug: string }>();
   const navigate = useNavigate();
   const { t } = useTranslation();
+  const { showToast } = useToast();
   const [profile, setProfile] = useState<PublicProfileData | null>(null);
   const [notFound, setNotFound] = useState(false);
   const [loadedEmbeds, setLoadedEmbeds] = useState<Record<string, boolean>>({});
+  const [expandedListings, setExpandedListings] = useState<Record<string, boolean>>({});
   const [contactInfo, setContactInfo] = useState<{ phone: string | null; email: string | null; whatsapp: string | null } | null>(null);
   const [contactError, setContactError] = useState('');
+  const [inquiryModalOpen, setInquiryModalOpen] = useState(false);
+  const inquiryTriggerRef = useRef<HTMLButtonElement>(null);
+  const sheetPanelRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!slug) return;
@@ -77,6 +83,47 @@ export default function PublicSellerProfilePage() {
       .catch(() => setNotFound(true));
   }, [slug, navigate]);
 
+  useEffect(() => {
+    if (!inquiryModalOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    const triggerEl = inquiryTriggerRef.current;
+    document.body.style.overflow = 'hidden';
+
+    const panel = sheetPanelRef.current;
+    const focusableSelector =
+      'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+    const focusables = panel ? [...panel.querySelectorAll<HTMLElement>(focusableSelector)] : [];
+    focusables[0]?.focus();
+
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setInquiryModalOpen(false);
+        return;
+      }
+      if (e.key === 'Tab' && panel) {
+        const items = [...panel.querySelectorAll<HTMLElement>(focusableSelector)].filter(
+          (el) => el.offsetParent !== null,
+        );
+        if (items.length === 0) return;
+        const first = items[0]!;
+        const last = items[items.length - 1]!;
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first.focus();
+        }
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', onKey);
+      triggerEl?.focus();
+    };
+  }, [inquiryModalOpen]);
+
   const handleRevealContact = async () => {
     if (!slug) return;
     setContactError('');
@@ -88,6 +135,7 @@ export default function PublicSellerProfilePage() {
         { headers },
       );
       setContactInfo(res);
+      showToast('Contact details revealed.');
     } catch (err) {
       setContactError(err instanceof Error ? err.message : 'Unable to load contact details.');
     }
@@ -109,26 +157,32 @@ export default function PublicSellerProfilePage() {
 
   const availText = t(`profile.avail_${profile.availabilityStatus}`);
   const availIcon = AVAILABILITY_SYMBOL[profile.availabilityStatus] ?? '●';
+  const isLoggedIn = Boolean(typeof window !== 'undefined' && window.localStorage.getItem('divyang_token'));
 
   if (profile.isLimitedCard) {
     return (
       <section aria-labelledby="public-seller-heading">
+        <Link to="/search" className="chip" style={{ marginBottom: '12px' }}>
+          ← {t('nav.discover')}
+        </Link>
         <div className="card">
-          <div className="badge-row">
-            {profile.verified && <span className="hero-badge">{t('publicProfile.verifiedBadge')}</span>}
-            <span className="status-pill">
-              <span aria-hidden="true">{availIcon}</span> {availText}
-            </span>
-          </div>
-          <h1 id="public-seller-heading">{profile.displayName}</h1>
+          {profile.verified && <span className="ver">{t('publicProfile.verifiedBadge')}</span>}
+          <span className="live">
+            <span aria-hidden="true">{availIcon}</span> {availText}
+          </span>
+          <h1 id="public-seller-heading" style={{ fontSize: 'clamp(1.8rem, 4vw, 2.6rem)' }}>
+            {profile.displayName}
+          </h1>
           <p>{profile.headline}</p>
-          <p>{profile.city}, {profile.state}</p>
+          <p className="m">{profile.city}, {profile.state}</p>
           {profile.firstImage && (
-            <img src={profile.firstImage.url} alt={profile.firstImage.altText} className="portfolio-thumb" />
+            <img src={profile.firstImage.url} alt={profile.firstImage.altText} loading="lazy" style={{ width: '100%', maxWidth: '320px', aspectRatio: '1', objectFit: 'cover', borderRadius: '18px' }} />
           )}
-          <div className="status-banner" role="status" style={{ marginTop: '16px' }}>
+          <div className="status-banner" role="status" style={{ marginTop: '12px' }}>
             <p>{t('publicProfile.limitedNotice')}</p>
-            <Link to="/login">{t('publicProfile.loginToView')}</Link>
+            <Link to="/login" className="btn" style={{ marginTop: '8px' }}>
+              {t('publicProfile.loginToView')}
+            </Link>
           </div>
         </div>
       </section>
@@ -137,139 +191,214 @@ export default function PublicSellerProfilePage() {
 
   return (
     <section aria-labelledby="public-seller-heading">
-      {profile.coverImage && (
-        <img src={profile.coverImage.url} alt={profile.coverImage.altText} className="cover-banner" />
-      )}
-      <div className="card" style={{ marginBottom: '20px' }}>
-        {profile.photo && (
-          <img src={profile.photo.url} alt={profile.photo.altText} className="avatar-img" />
-        )}
-        <div className="badge-row">
-          {profile.verified && <span className="hero-badge">{t('publicProfile.verifiedBadge')}</span>}
-          <span className="status-pill">
-            <span aria-hidden="true">{availIcon}</span> {availText}
-          </span>
-        </div>
-        <h1 id="public-seller-heading">{profile.displayName}</h1>
-        <p><strong>{profile.headline}</strong></p>
-        <p>
-          {profile.city}, {profile.state}
-          {typeof profile.yearsExperience === 'number' &&
-            ` · ${t('publicProfile.yearsExp', { years: profile.yearsExperience })}`}
-        </p>
-        {profile.managedByDisclosure && (
-          <p>
-            <em>
-              {t('publicProfile.managedByBadge', {
-                name: profile.managedByDisclosure.managerName ?? '',
-                relation: profile.managedByDisclosure.managerRelation ?? '',
-              })}
-            </em>
-          </p>
-        )}
-        {profile.specializationTags && profile.specializationTags.length > 0 && (
-          <ul className="tag-list">
-            {profile.specializationTags.map((tag) => (
-              <li key={tag} className="tag-chip">{tag}</li>
-            ))}
-          </ul>
-        )}
-        {profile.bio && <p>{profile.bio}</p>}
-      </div>
+      <Link to="/search" className="chip" style={{ marginBottom: '12px' }}>
+        ← {t('nav.discover')}
+      </Link>
 
-      {profile.gallery && profile.gallery.length > 0 && (
-        <section aria-labelledby="gallery-heading" style={{ marginBottom: '24px' }}>
-          <h2 id="gallery-heading">{t('publicProfile.galleryHeading')}</h2>
-          <div className="card-grid">
-            {profile.gallery.map((img) => (
-              <figure key={img.mediaId} className="card">
-                <img src={img.url} alt={img.altText} className="portfolio-thumb" />
-                <figcaption>{img.altText}</figcaption>
-              </figure>
-            ))}
-          </div>
-        </section>
-      )}
-
-      {profile.embeds && profile.embeds.length > 0 && (
-        <section aria-labelledby="embeds-heading" style={{ marginBottom: '24px' }}>
-          <h2 id="embeds-heading">{t('publicProfile.embedsHeading')}</h2>
-          <div className="card-grid">
-            {profile.embeds.map((em) => (
-              <article key={em.embedId} className="card">
-                <h3>{em.title}</h3>
-                {em.description && <p>{em.description}</p>}
-                {em.status === 'MEDIA_UNAVAILABLE' ? (
-                  <p role="status">{t('publicProfile.mediaUnavailable')}</p>
-                ) : loadedEmbeds[em.embedId] ? (
-                  <iframe
-                    src={em.embedUrl}
-                    title={em.title}
-                    loading="lazy"
-                    sandbox="allow-scripts allow-same-origin allow-presentation"
-                    className="embed-frame"
-                  />
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => setLoadedEmbeds((prev) => ({ ...prev, [em.embedId]: true }))}
-                  >
-                    {t('publicProfile.loadAndPlay')}
-                  </button>
-                )}
-                {em.transcriptUrl && (
-                  <p>
-                    <a href={em.transcriptUrl} target="_blank" rel="noopener noreferrer">
-                      {t('publicProfile.transcriptLink')}
-                    </a>
-                  </p>
-                )}
-              </article>
-            ))}
-          </div>
-        </section>
-      )}
-
-      {profile.listings && profile.listings.length > 0 && (
-        <section aria-labelledby="seller-listings-sec" style={{ marginBottom: '24px' }}>
-          <h2 id="seller-listings-sec">{t('publicProfile.listingsHeading')}</h2>
-          <div className="card-grid">
-            {profile.listings.map((lst) => (
-              <article key={lst.listingId} className="card">
-                <h3>{lst.title}</h3>
-                <p>{lst.type} · {lst.city}, {lst.state}</p>
-                <p><strong>{lst.priceLabel}</strong></p>
-                <Link to={`/l/${lst.listingId}`}>{t('catalogue.viewListing')}</Link>
-              </article>
-            ))}
-          </div>
-        </section>
-      )}
-
-      <section aria-labelledby="contact-heading" className="card">
-        <h2 id="contact-heading">{t('publicProfile.contactHeading')}</h2>
-        {profile.canViewContact ? (
-          <>
-            {!contactInfo ? (
-              <button type="button" onClick={handleRevealContact}>
-                {t('publicProfile.revealContact')}
-              </button>
+      <div className="pf">
+        <div className="pf-intro">
+          <div className="row" style={{ alignItems: 'center', gap: '18px' }}>
+            {profile.photo ? (
+              <img src={profile.photo.url} alt={profile.photo.altText} className="av" loading="lazy" />
             ) : (
-              <div>
-                {contactInfo.phone && <p>{t('profile.contactPhone')}: {contactInfo.phone}</p>}
-                {contactInfo.email && <p>{t('profile.contactEmail')}: {contactInfo.email}</p>}
-                {contactInfo.whatsapp && <p>{t('profile.contactWhatsapp')}: {contactInfo.whatsapp}</p>}
+              <div className="av" style={{ background: 'linear-gradient(160deg, #9fd8e6, #c9b8f5)' }}>
+                {profile.displayName.charAt(0)}
               </div>
             )}
-            {contactError && <p role="alert">{contactError}</p>}
-          </>
-        ) : (
-          <p>{t('publicProfile.contactGatedNote')}</p>
-        )}
-      </section>
+            <div style={{ minWidth: 0 }}>
+              {profile.verified && <span className="ver">{t('publicProfile.verifiedBadge')}</span>}
+              <h1 id="public-seller-heading" style={{ fontSize: 'clamp(1.8rem, 4vw, 2.6rem)', marginTop: '4px' }}>
+                {profile.displayName}
+              </h1>
+            </div>
+          </div>
 
-      <InquiryForm sellerId={profile.sellerId} />
-      <ReportButton targetType="PROFILE" targetId={profile.sellerId} />
+          <div>
+            <p><strong>{profile.headline}</strong></p>
+            <p className="m" style={{ marginTop: '4px' }}>
+              {profile.city}, {profile.state}
+              {typeof profile.yearsExperience === 'number' &&
+                ` · ${t('publicProfile.yearsExp', { years: profile.yearsExperience })}`}
+            </p>
+            {profile.managedByDisclosure && (
+              <p className="m">
+                <em>
+                  {t('publicProfile.managedByBadge', {
+                    name: profile.managedByDisclosure.managerName ?? '',
+                    relation: profile.managedByDisclosure.managerRelation ?? '',
+                  })}
+                </em>
+              </p>
+            )}
+            {profile.specializationTags && profile.specializationTags.length > 0 && (
+              <ul className="tags">
+                {profile.specializationTags.map((tag) => (
+                  <li key={tag}>{tag}</li>
+                ))}
+              </ul>
+            )}
+            {profile.bio && <p className="m">{profile.bio}</p>}
+          </div>
+        </div>
+
+        {/* Mobile: inquiry card appears right after bio; >=720px: sticky right sidebar */}
+        <aside className="side" aria-labelledby="contact-heading">
+          <span className="live">
+            <span aria-hidden="true">{availIcon}</span> {availText}
+          </span>
+          <h2 id="contact-heading" style={{ margin: '10px 0 8px' }}>
+            {t('publicProfile.contactHeading')}
+          </h2>
+          {isLoggedIn ? (
+            <button
+              ref={inquiryTriggerRef}
+              type="button"
+              className="btn"
+              style={{ width: '100%' }}
+              onClick={() => setInquiryModalOpen(true)}
+            >
+              {t('inquiries.formHeading')}
+            </button>
+          ) : (
+            <Link to="/login" className="btn" style={{ width: '100%' }}>
+              {t('publicProfile.loginToView')}
+            </Link>
+          )}
+          {profile.canViewContact ? (
+            <div style={{ marginTop: '10px' }}>
+              {!contactInfo ? (
+                <button type="button" className="btn o" style={{ width: '100%' }} onClick={handleRevealContact}>
+                  {t('publicProfile.revealContact')}
+                </button>
+              ) : (
+                <div style={{ marginTop: '8px' }}>
+                  {contactInfo.phone && <p>{t('profile.contactPhone')}: {contactInfo.phone}</p>}
+                  {contactInfo.email && <p>{t('profile.contactEmail')}: {contactInfo.email}</p>}
+                  {contactInfo.whatsapp && <p>{t('profile.contactWhatsapp')}: {contactInfo.whatsapp}</p>}
+                </div>
+              )}
+              {contactError && <p role="alert" className="field-error">{contactError}</p>}
+            </div>
+          ) : (
+            <p className="m">{t('publicProfile.contactGatedNote')}</p>
+          )}
+          <div style={{ marginTop: '12px' }}>
+            <ReportButton targetType="PROFILE" targetId={profile.sellerId} />
+          </div>
+        </aside>
+
+        <div className="pf-details">
+          {profile.gallery && profile.gallery.length > 0 && (
+            <section aria-labelledby="gallery-heading">
+              <h2 id="gallery-heading">{t('publicProfile.galleryHeading')}</h2>
+              <div className="gal">
+                {profile.gallery.map((img) => (
+                  <img key={img.mediaId} src={img.url} alt={img.altText} loading="lazy" />
+                ))}
+              </div>
+            </section>
+          )}
+
+          {profile.listings && profile.listings.length > 0 && (
+            <section aria-labelledby="seller-listings-sec">
+              <h2 id="seller-listings-sec">{t('publicProfile.listingsHeading')}</h2>
+              {profile.listings.map((lst) => {
+                const open = Boolean(expandedListings[lst.listingId]);
+                return (
+                  <div key={lst.listingId} className="it">
+                    <button
+                      type="button"
+                      className="it-row"
+                      aria-expanded={open}
+                      onClick={() => setExpandedListings((p) => ({ ...p, [lst.listingId]: !open }))}
+                    >
+                      <span className="it-title">
+                        <strong>{lst.title}</strong>
+                        <br />
+                        <small className="m">{lst.type} · {lst.city}, {lst.state}</small>
+                      </span>
+                      <span className="p">{lst.priceLabel}</span>
+                    </button>
+                    {open && (
+                      <div style={{ paddingBottom: '16px' }}>
+                        <Link to={`/l/${lst.listingId}`} className="chip">
+                          {t('catalogue.viewListing')}
+                        </Link>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </section>
+          )}
+
+          {profile.embeds && profile.embeds.length > 0 && (
+            <section aria-labelledby="embeds-heading">
+              <h2 id="embeds-heading">{t('publicProfile.embedsHeading')}</h2>
+              <div className="card-grid">
+                {profile.embeds.map((em) => (
+                  <article key={em.embedId} className="card">
+                    <h3>{em.title}</h3>
+                    {em.description && <p className="m">{em.description}</p>}
+                    {em.status === 'MEDIA_UNAVAILABLE' ? (
+                      <p role="status">{t('publicProfile.mediaUnavailable')}</p>
+                    ) : loadedEmbeds[em.embedId] ? (
+                      <iframe
+                        src={em.embedUrl}
+                        title={em.title}
+                        loading="lazy"
+                        sandbox="allow-scripts allow-same-origin allow-presentation"
+                        style={{ width: '100%', minHeight: '220px', border: 0, borderRadius: '14px' }}
+                      />
+                    ) : (
+                      <button
+                        type="button"
+                        className="btn o"
+                        onClick={() => setLoadedEmbeds((prev) => ({ ...prev, [em.embedId]: true }))}
+                      >
+                        {t('publicProfile.loadAndPlay')}
+                      </button>
+                    )}
+                    {em.transcriptUrl && (
+                      <a href={em.transcriptUrl} target="_blank" rel="noopener noreferrer">
+                        {t('publicProfile.transcriptLink')}
+                      </a>
+                    )}
+                  </article>
+                ))}
+              </div>
+            </section>
+          )}
+        </div>
+      </div>
+
+      {inquiryModalOpen && (
+        <div
+          className="sheet"
+          role="dialog"
+          aria-modal="true"
+          aria-label={t('inquiries.formHeading')}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setInquiryModalOpen(false);
+          }}
+        >
+          <div className="sheet-panel" ref={sheetPanelRef}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
+              <h2 style={{ margin: 0 }}>{t('inquiries.formHeading')}</h2>
+              <button type="button" className="chip" onClick={() => setInquiryModalOpen(false)}>
+                {t('mod.cancel')}
+              </button>
+            </div>
+            <InquiryForm
+              sellerId={profile.sellerId}
+              onSubmitted={() => {
+                setInquiryModalOpen(false);
+                showToast(t('inquiries.submittedSuccess'));
+              }}
+            />
+          </div>
+        </div>
+      )}
     </section>
   );
 }

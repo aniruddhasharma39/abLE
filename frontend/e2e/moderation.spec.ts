@@ -195,7 +195,9 @@ test.describe('Phase 7 Moderation, Admin Users, Analytics & Audit Logs', () => {
 
     // 5. Switch to Hindi and check mobile viewport axe-core
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.getByRole('button', { name: 'हिन्दी' }).click();
+    await page.getByRole('button', { name: 'Display and language settings' }).click();
+    await page.getByRole('button', { name: /हिन्दी/ }).click();
+    await page.keyboard.press('Escape');
     await expect(page.getByRole('heading', { level: 1 })).toContainText('ऑडिट लॉग');
     axe = await new AxeBuilder({ page }).analyze();
     expect(axe.violations).toEqual([]);

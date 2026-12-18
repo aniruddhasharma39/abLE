@@ -11,9 +11,9 @@ const ADMIN_TOTP_SECRET = 'JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP';
 const SEED_USERS = [
   {
     role: 'ADMIN',
-    email: 'admin@divyang-marketplace.local',
+    email: 'admin@able.in',
     displayName: 'Platform Admin',
-    password: 'AdminPassword123!',
+    password: 'admin123',
     buyerType: null,
     mfaSecret: ADMIN_TOTP_SECRET,
   },
@@ -766,7 +766,7 @@ async function main() {
     }
 
     // Phase 7 seed: Reviewer & Moderator admins + Reports in every state/priority across 7/30/90d
-    await pool.query("UPDATE users SET admin_scope = 'SUPER_ADMIN' WHERE email = 'admin@divyang-marketplace.local'");
+    await pool.query("UPDATE users SET admin_scope = 'SUPER_ADMIN' WHERE email IN ('admin@able.in', 'admin@divyang-marketplace.local')");
     const adminPwdHash = await hashPassword('AdminPassword123!');
     const scopedAdmins = [
       { email: 'reviewer@divyang-marketplace.local', name: 'UDID Reviewer', scope: 'REVIEWER' },
@@ -782,9 +782,11 @@ async function main() {
     }
 
     const adminUsersRes = await pool.query<{ user_id: string; email: string }>(
-      "SELECT user_id, email FROM users WHERE email IN ('admin@divyang-marketplace.local', 'moderator@divyang-marketplace.local')",
+      "SELECT user_id, email FROM users WHERE email IN ('admin@able.in', 'admin@divyang-marketplace.local', 'moderator@divyang-marketplace.local')",
     );
-    const superAdminId = adminUsersRes.rows.find((r) => r.email === 'admin@divyang-marketplace.local')?.user_id;
+    const superAdminId =
+      adminUsersRes.rows.find((r) => r.email === 'admin@able.in')?.user_id ??
+      adminUsersRes.rows.find((r) => r.email === 'admin@divyang-marketplace.local')?.user_id;
     const modAdminId = adminUsersRes.rows.find((r) => r.email === 'moderator@divyang-marketplace.local')?.user_id;
 
     if (indBuyerId && corpBuyerId && meeraId && arjunId && superAdminId && modAdminId) {

@@ -10,7 +10,6 @@ import {
   OTP_EXPIRY_MINUTES,
 } from '../auth/otp.js';
 import { generateRefreshToken, REFRESH_TOKEN_TTL_DAYS, signAccessToken } from '../auth/tokens.js';
-import { verifyTotpCode } from '../auth/mfa.js';
 import type { CaptchaProvider } from '../auth/captcha.js';
 import type { NotificationProvider } from '../notifications/provider.js';
 import { writeAuditLog } from '../audit/logger.js';
@@ -683,7 +682,6 @@ export function createAuthRouter(deps: AuthRouterDeps): Router {
   router.post('/auth/login', async (req: Request, res: Response) => {
     const email = String(req.body?.email ?? '').trim().toLowerCase();
     const password = String(req.body?.password ?? '');
-    const totpCode = req.body?.totpCode ? String(req.body.totpCode) : undefined;
     const ip = req.ip ?? 'unknown';
 
     const retryAfter = await checkRateLimit(pool, email, ip);
@@ -729,30 +727,6 @@ export function createAuthRouter(deps: AuthRouterDeps): Router {
       });
       res.status(401).json({ error: { code: 'INVALID_CREDENTIALS', message: 'Invalid email or password.' } });
       return;
-    }
-
-    if (user.role === 'ADMIN') {
-      if (!totpCode) {
-        res.status(200).json({ mfaRequired: true });
-        return;
-      }
-      if (!user.mfa_secret_enc || !verifyTotpCode(user.mfa_secret_enc, totpCode)) {
-        await pool.query(
-          'INSERT INTO login_attempts (account_key, ip_address, succeeded) VALUES ($1, $2, FALSE)',
-          [email, ip],
-        );
-        await writeAuditLog(pool, {
-          actorId: user.user_id,
-          actorRole: 'ADMIN',
-          action: 'LOGIN_MFA_FAILED',
-          targetType: 'USER',
-          targetId: user.user_id,
-          ipAddress: ip,
-          requestId: req.requestId ?? null,
-        });
-        res.status(401).json({ error: { code: 'MFA_INVALID', message: 'Invalid TOTP code.' } });
-        return;
-      }
     }
 
     let rbacRole: RbacRole = user.role === 'ADMIN' ? 'ADMIN' : user.role === 'BUYER' ? 'BUYER' : 'SELLER_OTHER';

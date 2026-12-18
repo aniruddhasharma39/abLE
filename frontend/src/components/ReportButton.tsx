@@ -62,6 +62,8 @@ export function ReportButton({ targetType, targetId }: ReportButtonProps) {
     <div style={{ marginTop: '12px' }}>
       <button
         type="button"
+        className="btn o"
+        style={{ width: '100%' }}
         onClick={() => setOpen((prev) => !prev)}
         aria-expanded={open}
       >

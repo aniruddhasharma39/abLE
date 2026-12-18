@@ -12,6 +12,9 @@
   },
   "nav": {
     "home": "Home",
+    "discover": "Discover",
+    "join": "Join",
+    "review": "Review",
     "search": "Search & Discover",
     "joinBuyer": "Join as Buyer",
     "joinSeller": "Join as Seller",
@@ -34,6 +37,10 @@
     "switchToHindi": "हिन्दी",
     "switchToEnglish": "English",
     "highContrast": "High Contrast",
+    "darkMode": "Dark Mode",
+    "notificationsBell": "Notifications",
+    "clearAll": "Clear all",
+    "noNotifications": "No unread notifications.",
     "textSizeLabel": "Text size",
     "textNormal": "Normal",
     "textLarge": "Large",
@@ -41,6 +48,11 @@
   },
   "home": {
     "badge": "UDID-Verified & Accessible Marketplace",
+    "prismHeroTitlePre": "Be a prism for the ",
+    "prismHeroTitleGlow": "light",
+    "prismHeroTitlePost": " you have.",
+    "prismSubtitle": "Verified Divyangjan talent, hired directly.",
+    "thisWeek": "This week",
     "heading": "Divyang Talent & Enterprise Marketplace",
     "subtitle": "Connecting verified Divyangjan artisans, entrepreneurs, and service providers with individual and corporate buyers across India.",
     "statusLabel": "Platform Status",
@@ -327,6 +339,8 @@
     "prevPage": "Previous",
     "nextPage": "Next",
     "zeroHeading": "No matching listings found",
+    "toggleFilters": "Filters & Sort",
+    "searchPlaceholder": "Pottery, singing, anchoring",
     "generalInquiryBtn": "Post a general inquiry (Available in Phase 6)",
     "generalInquiryNote": "General buyer inquiries will be enabled in Phase 6."
   },
@@ -418,6 +432,9 @@
     "filterActionLabel": "Action Filter",
     "filterActorLabel": "Actor ID Filter",
     "filterTargetLabel": "Target ID Filter",
+    "hasNoteBadge": "Has Note",
+    "expandNote": "Expand note",
+    "collapseNote": "Hide note",
     "applyFilterBtn": "Filter Logs"
   }
 }

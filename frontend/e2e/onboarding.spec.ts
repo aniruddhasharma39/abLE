@@ -12,7 +12,9 @@ test.describe('Phase 1 Onboarding & Auth Accessibility (FR-ONB-01..06, NFR-ACC-0
       const enResults = await new AxeBuilder({ page }).analyze();
       expect(enResults.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical')).toEqual([]);
 
-      await page.getByRole('button', { name: 'हिन्दी' }).click();
+      await page.getByRole('button', { name: 'Display and language settings' }).click();
+      await page.getByRole('button', { name: /हिन्दी/ }).click();
+      await page.keyboard.press('Escape');
       await expect(page.locator('html')).toHaveAttribute('lang', 'hi');
 
       const hiResults = await new AxeBuilder({ page }).analyze();

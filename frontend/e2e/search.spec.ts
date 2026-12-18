@@ -10,7 +10,9 @@ test.describe('Phase 5 Search & Discovery Accessibility (FR-SRCH-01..08, NFR-ACC
     const enResults = await new AxeBuilder({ page }).analyze();
     expect(enResults.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical')).toEqual([]);
 
-    await page.getByRole('button', { name: 'हिन्दी' }).click();
+    await page.getByRole('button', { name: 'Display and language settings' }).click();
+    await page.getByRole('button', { name: /हिन्दी/ }).click();
+    await page.keyboard.press('Escape');
     await expect(page.locator('html')).toHaveAttribute('lang', 'hi');
 
     const hiResults = await new AxeBuilder({ page }).analyze();

@@ -250,7 +250,9 @@ test.describe('Authenticated End-to-End UI Journeys (Phases 3-6)', () => {
     const enAxe = await new AxeBuilder({ page }).analyze();
     expect(enAxe.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical')).toEqual([]);
 
-    await page.getByRole('button', { name: 'हिन्दी' }).click();
+    await page.getByRole('button', { name: 'Display and language settings' }).click();
+    await page.getByRole('button', { name: /हिन्दी/ }).click();
+    await page.keyboard.press('Escape');
     await expect(page.locator('html')).toHaveAttribute('lang', 'hi');
     const hiAxe = await new AxeBuilder({ page }).analyze();
     expect(hiAxe.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical')).toEqual([]);
@@ -326,6 +328,6 @@ test.describe('Authenticated End-to-End UI Journeys (Phases 3-6)', () => {
 
     await page.goto('/search?q=nonexistentxyz');
     await expect(page.getByText('No matching listings found')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Art & Craft' })).toBeVisible();
+    await expect(page.locator('.card').getByRole('button', { name: 'Art & Craft' })).toBeVisible();
   });
 });

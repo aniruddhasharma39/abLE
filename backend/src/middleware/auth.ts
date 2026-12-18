@@ -69,10 +69,6 @@ export function createAuthMiddleware(pool: Pool, jwtSecret: string) {
         next();
         return;
       }
-      if (payload.role === 'ADMIN' && !payload.mfaVerified) {
-        next();
-        return;
-      }
       let liveRole: RbacRole = payload.role;
       if (row.role === 'SELLER' && row.verification_state) {
         liveRole = row.verification_state === 'APPROVED' ? 'SELLER_APPROVED' : 'SELLER_OTHER';
