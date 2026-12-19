@@ -1,34 +1,48 @@
 import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { BrowserRouter, Link, NavLink, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { apiFetch, clearStoredSession, decodeJwtPayload, ensureValidAccessToken } from './api/client';
+import {
+  apiFetch,
+  clearStoredSession,
+  decodeJwtPayload,
+  ensureValidAccessToken,
+  getSeenSellerInquiryIds,
+  markSellerInquiriesSeen,
+} from './api/client';
+import { AuthImage } from './components/AuthImage';
 import { Disclaimer } from './components/Disclaimer';
 import { RequireCapability } from './components/RequireCapability';
-import { ToastProvider } from './components/ToastContext';
+import { ToastProvider, useToast } from './components/ToastContext';
 
 interface AuthSession {
   isLoggedIn: boolean;
+  userId: string | null;
   role: string | null;
   adminScope: string | null;
 }
 
 function getAuthSession(): AuthSession {
-  if (typeof window === 'undefined') return { isLoggedIn: false, role: null, adminScope: null };
+  if (typeof window === 'undefined') return { isLoggedIn: false, userId: null, role: null, adminScope: null };
   const token = window.localStorage.getItem('divyang_token');
-  if (!token) return { isLoggedIn: false, role: null, adminScope: null };
+  if (!token) return { isLoggedIn: false, userId: null, role: null, adminScope: null };
   const adminScope = window.localStorage.getItem('divyang_admin_scope');
   const payload = decodeJwtPayload(token);
   if (!payload) {
-    return { isLoggedIn: true, role: null, adminScope };
+    return { isLoggedIn: true, userId: null, role: null, adminScope };
   }
   if (typeof payload.exp === 'number' && payload.exp * 1000 <= Date.now()) {
     const hasRefresh = Boolean(window.localStorage.getItem('divyang_refresh_token'));
     if (!hasRefresh) {
       clearStoredSession();
-      return { isLoggedIn: false, role: null, adminScope: null };
+      return { isLoggedIn: false, userId: null, role: null, adminScope: null };
     }
   }
-  return { isLoggedIn: true, role: payload.role ?? null, adminScope };
+  return {
+    isLoggedIn: true,
+    userId: typeof payload.sub === 'string' ? payload.sub : null,
+    role: payload.role ?? null,
+    adminScope,
+  };
 }
 
 const TILE_COLORS = ['#9fd8e6', '#ffd488', '#c9b8f5', '#f5b39a', '#a6e3b4'];
@@ -36,6 +50,9 @@ const TILE_COLORS = ['#9fd8e6', '#ffd488', '#c9b8f5', '#f5b39a', '#a6e3b4'];
 interface StripListing {
   listingId: string;
   title: string;
+  categoryNameEn?: string;
+  categoryNameHi?: string;
+  city?: string;
   sellerName: string;
   sellerSlug: string | null;
   priceLabel: string;
@@ -44,12 +61,12 @@ interface StripListing {
 
 const HomePage = lazy(async () => ({
   default: function HomePage() {
-    const { t } = useTranslation();
+    const { t, i18n } = useTranslation();
     const [items, setItems] = useState<StripListing[]>([]);
 
     useEffect(() => {
       void apiFetch<{ items: StripListing[] }>('/search?page=1')
-        .then((res) => setItems(res.items.slice(0, 8)))
+        .then((res) => setItems(res.items.slice(0, 20)))
         .catch(() => {});
     }, []);
 
@@ -58,6 +75,8 @@ const HomePage = lazy(async () => ({
       el.style.setProperty('--x', `${((clientX - r.left) / r.width) * 100}%`);
       el.style.setProperty('--y', `${((clientY - r.top) / r.height) * 100}%`);
     };
+
+    const stripItems = items.slice(0, 10);
 
     return (
       <section aria-labelledby="home-heading">
@@ -88,31 +107,95 @@ const HomePage = lazy(async () => ({
 
         <h2 id="this-week-heading" style={{ marginTop: '36px', marginBottom: '12px' }}>{t('home.thisWeek')}</h2>
         <div className="strip" role="region" aria-labelledby="this-week-heading" tabIndex={0}>
-          {items.map((item, idx) => (
+          {stripItems.map((item, idx) => (
             <Link
               key={item.listingId}
               to={`/l/${item.listingId}`}
-              className="tile"
-              style={{
-                background: `linear-gradient(160deg, ${TILE_COLORS[idx % 5]}, ${TILE_COLORS[(idx + 2) % 5]})`,
-              }}
+              className="tile tile-card tile-strip"
             >
-              {item.firstImage && (
-                <img
-                  src={item.firstImage.url}
-                  alt=""
-                  loading="lazy"
-                  className="tile-img"
-                />
-              )}
-              <b>{item.title}</b>
-              <span>{item.sellerName}</span>
-              <span className="ver" style={{ marginTop: '6px', color: '#0d1b2a' }}>
-                {item.priceLabel}
-              </span>
+              <div
+                className="tile-media"
+                style={{
+                  background: `linear-gradient(145deg, ${TILE_COLORS[idx % 5]}, ${TILE_COLORS[(idx + 2) % 5]})`,
+                }}
+              >
+                {item.firstImage ? (
+                  <AuthImage
+                    src={item.firstImage.url}
+                    alt=""
+                    loading={idx < 6 ? 'eager' : 'lazy'}
+                    className="tile-photo"
+                  />
+                ) : (
+                  <span className="tile-fallback-tag">
+                    {i18n.language === 'hi' && item.categoryNameHi ? item.categoryNameHi : item.categoryNameEn ?? ''}
+                  </span>
+                )}
+              </div>
+              <div className="tile-body">
+                <b className="tile-title-link">{item.title}</b>
+                <span className="tile-sub">{item.sellerName}</span>
+                <span className="ver tile-price">
+                  {item.priceLabel}
+                </span>
+              </div>
             </Link>
           ))}
         </div>
+
+        {items.length > 0 && (
+          <div style={{ marginTop: '36px' }}>
+            <div className="page-head-actions" style={{ marginBottom: '12px' }}>
+              <h2 id="featured-marketplace-heading">{t('home.featuredCatalogHeading')}</h2>
+              <Link to="/search" className="btn sec">
+                {t('home.browseAllBtn')}
+              </Link>
+            </div>
+            <div className="grid" aria-labelledby="featured-marketplace-heading">
+              {items.map((item, idx) => (
+                <article key={`grid-${item.listingId}`} className="tile tile-card">
+                  <Link
+                    to={`/l/${item.listingId}`}
+                    className="tile-media"
+                    style={{
+                      background: `linear-gradient(145deg, ${TILE_COLORS[idx % 5]}, ${TILE_COLORS[(idx + 2) % 5]})`,
+                    }}
+                  >
+                    {item.firstImage ? (
+                      <AuthImage
+                        src={item.firstImage.url}
+                        alt={item.firstImage.altText || item.title}
+                        loading={idx < 8 ? 'eager' : 'lazy'}
+                        className="tile-photo"
+                      />
+                    ) : (
+                      <span className="tile-fallback-tag">
+                        {i18n.language === 'hi' && item.categoryNameHi ? item.categoryNameHi : item.categoryNameEn ?? ''}
+                      </span>
+                    )}
+                  </Link>
+                  <div className="tile-body">
+                    <Link to={`/l/${item.listingId}`} className="tile-title-link">
+                      {item.title}
+                    </Link>
+                    <span className="tile-sub">
+                      {(i18n.language === 'hi' && item.categoryNameHi ? item.categoryNameHi : item.categoryNameEn) ?? ''}
+                      {item.city ? ` · ${item.city}` : ''}
+                    </span>
+                    <span className="ver tile-price">{item.priceLabel}</span>
+                    {item.sellerSlug ? (
+                      <Link to={`/s/${item.sellerSlug}`} className="tile-seller-link">
+                        {item.sellerName}
+                      </Link>
+                    ) : (
+                      <span className="tile-sub">{item.sellerName}</span>
+                    )}
+                  </div>
+                </article>
+              ))}
+            </div>
+          </div>
+        )}
 
         <div className="card-grid" style={{ marginTop: '28px' }}>
           <article className="card">
@@ -251,7 +334,10 @@ type TextSize = 'normal' | 'large' | 'xlarge';
 
 interface NotifItem {
   id: string;
+  event?: string;
   text: string;
+  link?: string;
+  sentAt?: string;
 }
 
 function AppHeader({
@@ -274,12 +360,67 @@ function AppHeader({
   onLogout: () => void;
 }) {
   const { t, i18n } = useTranslation();
+  const navigate = useNavigate();
+  const location = useLocation();
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
-  const [notifications, setNotifications] = useState<NotifItem[]>([
-    { id: 'welcome', text: 'Welcome to abLE — Verified Divyangjan Marketplace.' },
-  ]);
+  const [notifications, setNotifications] = useState<NotifItem[]>([]);
+  const [pendingInquiryCount, setPendingInquiryCount] = useState(0);
   const headerRef = useRef<HTMLDivElement>(null);
+
+  const isSeller = session.role === 'SELLER_APPROVED' || session.role === 'SELLER_OTHER';
+  const isAdmin = session.role === 'ADMIN';
+  const isBuyer = session.role === 'BUYER';
+
+  useEffect(() => {
+    if (!session.isLoggedIn) {
+      setNotifications([]);
+      setPendingInquiryCount(0);
+      return;
+    }
+    let cancelled = false;
+    const refreshHeaderActivity = async () => {
+      const token = await ensureValidAccessToken();
+      if (!token || cancelled) return;
+      const headers = { Authorization: `Bearer ${token}` };
+      void apiFetch<{ notifications?: NotifItem[] }>('/notifications', { headers })
+        .then((res) => {
+          if (!cancelled && Array.isArray(res?.notifications)) {
+            setNotifications(res.notifications);
+          }
+        })
+        .catch(() => {});
+      if (isSeller) {
+        if (location.pathname.startsWith('/seller/inquiries')) {
+          setPendingInquiryCount(0);
+        }
+        void apiFetch<{ inquiries?: Array<{ inquiryId: string }> }>('/seller/inquiries?state=SUBMITTED', { headers })
+          .then((res) => {
+            if (cancelled || !Array.isArray(res?.inquiries)) return;
+            const ids = res.inquiries.map((i) => i.inquiryId).filter(Boolean);
+            if (location.pathname.startsWith('/seller/inquiries')) {
+              markSellerInquiriesSeen(session.userId, ids);
+              setPendingInquiryCount(0);
+              return;
+            }
+            const seenIds = getSeenSellerInquiryIds(session.userId);
+            setPendingInquiryCount(ids.filter((id) => !seenIds.has(id)).length);
+          })
+          .catch(() => {});
+      } else {
+        setPendingInquiryCount(0);
+      }
+    };
+    void refreshHeaderActivity();
+    const onUpdated = () => {
+      void refreshHeaderActivity();
+    };
+    window.addEventListener('able:notifications-changed', onUpdated);
+    return () => {
+      cancelled = true;
+      window.removeEventListener('able:notifications-changed', onUpdated);
+    };
+  }, [session.isLoggedIn, session.userId, isSeller, location.pathname]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -320,12 +461,8 @@ function AppHeader({
         ? t('nav.textLarge')
         : t('nav.textXLarge');
 
-  const isSeller = session.role === 'SELLER_APPROVED' || session.role === 'SELLER_OTHER';
-  const isAdmin = session.role === 'ADMIN';
-  const isBuyer = session.role === 'BUYER';
-
   return (
-    <div ref={headerRef}>
+    <div ref={headerRef} className="header-sticky-host">
       <header className="prism-header">
         <Link to="/" className="logo" aria-label={`abLE — ${t('app.title')}`}>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" aria-hidden="true">
@@ -343,7 +480,22 @@ function AppHeader({
           <NavLink to="/search">{t('nav.discover')}</NavLink>
           {!session.isLoggedIn && <NavLink to="/join">{t('nav.join')}</NavLink>}
           {isBuyer && <NavLink to="/buyer/inquiries">{t('nav.buyerInquiries')}</NavLink>}
-          {isSeller && <NavLink to="/seller/listings">{t('nav.sellerListings')}</NavLink>}
+          {isSeller && (
+            <>
+              <NavLink to="/seller/listings">{t('nav.sellerListings')}</NavLink>
+              <NavLink to="/seller/inquiries" className="nav-inq-link">
+                <span>{t('nav.inquiriesTab')}</span>
+                {pendingInquiryCount > 0 && (
+                  <span
+                    className="nav-red-dot"
+                    role="img"
+                    aria-label={t('nav.unreadInquiriesAria', { count: pendingInquiryCount })}
+                    title={`${pendingInquiryCount}`}
+                  />
+                )}
+              </NavLink>
+            </>
+          )}
           {isAdmin && (
             <NavLink to={session.adminScope === 'MODERATOR' ? '/admin/moderation' : '/admin/verifications'}>
               {session.adminScope === 'MODERATOR' ? t('nav.adminModeration') : t('nav.review')}
@@ -481,7 +633,20 @@ function AppHeader({
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
             <strong>{t('nav.notificationsBell')}</strong>
             {notifications.length > 0 && (
-              <button type="button" onClick={() => setNotifications([])} style={{ textDecoration: 'underline' }}>
+              <button
+                type="button"
+                onClick={() => {
+                  setNotifications([]);
+                  void ensureValidAccessToken().then((tk) => {
+                    if (!tk) return;
+                    void apiFetch('/notifications/read-all', {
+                      method: 'POST',
+                      headers: { Authorization: `Bearer ${tk}` },
+                    }).catch(() => {});
+                  });
+                }}
+                style={{ textDecoration: 'underline' }}
+              >
                 {t('nav.clearAll')}
               </button>
             )}
@@ -489,16 +654,31 @@ function AppHeader({
           {notifications.length === 0 ? (
             <p className="m">{t('nav.noNotifications')}</p>
           ) : (
-            <ul style={{ listStyle: 'none', padding: 0, display: 'flex', flexDirection: 'column', gap: '8px' }}>
+            <ul style={{ listStyle: 'none', padding: 0, display: 'flex', flexDirection: 'column', gap: '4px' }}>
               {notifications.map((n) => (
-                <li key={n.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
-                  <span>{n.text}</span>
+                <li key={n.id}>
                   <button
                     type="button"
-                    aria-label="Dismiss notification"
-                    onClick={() => setNotifications((prev) => prev.filter((x) => x.id !== n.id))}
+                    className="pop-row notif-row"
+                    onClick={() => {
+                      setNotifications((prev) => prev.filter((x) => x.id !== n.id));
+                      setNotifOpen(false);
+                      void ensureValidAccessToken().then((tk) => {
+                        if (!tk) return;
+                        void apiFetch(`/notifications/${encodeURIComponent(n.id)}/read`, {
+                          method: 'POST',
+                          headers: { Authorization: `Bearer ${tk}` },
+                        }).catch(() => {});
+                      });
+                      if (n.link) {
+                        navigate(n.link);
+                      }
+                    }}
                   >
-                    ✕
+                    <span>{n.text}</span>
+                    {n.sentAt && (
+                      <small className="notif-time">{new Date(n.sentAt).toLocaleString()}</small>
+                    )}
                   </button>
                 </li>
               ))}
@@ -512,6 +692,7 @@ function AppHeader({
 
 function AppContent() {
   const { t } = useTranslation();
+  const { showToast } = useToast();
   const location = useLocation();
   const navigate = useNavigate();
   const [session, setSession] = useState<AuthSession>(() => getAuthSession());
@@ -540,18 +721,26 @@ function AppContent() {
     return () => window.removeEventListener('storage', onStorage);
   }, []);
 
-  // Hide floating bottom nav while an input is focused on mobile
+  // Hide floating bottom nav on mobile only while a text-entry control is focused
   useEffect(() => {
+    const isTextInput = (el: EventTarget | null): boolean => {
+      if (!(el instanceof HTMLElement)) return false;
+      const tag = el.tagName;
+      if (tag === 'TEXTAREA' || tag === 'SELECT') return true;
+      if (tag !== 'INPUT') return false;
+      const inputType = ((el as HTMLInputElement).type || 'text').toLowerCase();
+      return !new Set(['checkbox', 'radio', 'button', 'submit', 'reset', 'file', 'range', 'color', 'image']).has(
+        inputType,
+      );
+    };
     const onFocusIn = (e: FocusEvent) => {
-      const tag = (e.target as HTMLElement)?.tagName;
-      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') {
+      if (isTextInput(e.target)) {
         document.body.classList.add('kb-open');
       }
     };
     const onFocusOut = () => {
       window.setTimeout(() => {
-        const tag = document.activeElement?.tagName;
-        if (tag !== 'INPUT' && tag !== 'TEXTAREA' && tag !== 'SELECT') {
+        if (!isTextInput(document.activeElement)) {
           document.body.classList.remove('kb-open');
         }
       }, 120);
@@ -587,13 +776,33 @@ function AppContent() {
   }, [textSize]);
 
   useEffect(() => {
-    const timer = window.setTimeout(() => {
-      if (window.localStorage.getItem('divyang_token')) {
-        setShowTimeoutWarning(true);
+    const checkSession = () => {
+      const token = window.localStorage.getItem('divyang_token');
+      if (!token) {
+        setShowTimeoutWarning(false);
+        return;
       }
-    }, 13 * 60_000);
-    return () => window.clearTimeout(timer);
-  }, []);
+      const payload = decodeJwtPayload(token);
+      if (!payload || typeof payload.exp !== 'number') return;
+      const msLeft = payload.exp * 1000 - Date.now();
+      if (msLeft <= 5 * 60_000) {
+        const hasRefresh = Boolean(window.localStorage.getItem('divyang_refresh_token'));
+        if (hasRefresh) {
+          void ensureValidAccessToken(true).then((fresh) => {
+            if (!fresh && msLeft > 0) setShowTimeoutWarning(true);
+            else setShowTimeoutWarning(false);
+          });
+        } else {
+          setShowTimeoutWarning(msLeft > 0 && msLeft <= 2 * 60_000);
+        }
+      } else {
+        setShowTimeoutWarning(false);
+      }
+    };
+    checkSession();
+    const interval = window.setInterval(checkSession, 30_000);
+    return () => window.clearInterval(interval);
+  }, [location.pathname]);
 
   const handleLogout = async () => {
     const refreshToken = window.localStorage.getItem('divyang_refresh_token');
@@ -608,7 +817,7 @@ function AppContent() {
       // ignore logout error
     }
     clearStoredSession();
-    setSession({ isLoggedIn: false, role: null, adminScope: null });
+    setSession({ isLoggedIn: false, userId: null, role: null, adminScope: null });
     navigate('/login');
   };
 
@@ -633,7 +842,16 @@ function AppContent() {
         {showTimeoutWarning && (
           <div className="error-summary" role="alert">
             <span>{t('app.sessionWarning')}</span>
-            <button type="button" className="btn o" onClick={() => setShowTimeoutWarning(false)}>
+            <button
+              type="button"
+              className="btn o"
+              onClick={() => {
+                void ensureValidAccessToken(true).finally(() => {
+                  setShowTimeoutWarning(false);
+                  showToast('Session extended.');
+                });
+              }}
+            >
               {t('app.extendSession')}
             </button>
           </div>
@@ -758,17 +976,22 @@ function AppContent() {
         </Suspense>
       </main>
 
-      <footer>
-        <div className="footer-inner">
-          <div className="footer-links">
+      <div className="safety-wrap">
+        <section className="safety-section" aria-labelledby="safety-security-heading">
+          <div className="safety-header">
+            <h2 id="safety-security-heading">{t('footer.safetyHeading')}</h2>
+          </div>
+          <div className="safety-links">
             <Link to="/accessibility">{t('nav.accessibility')}</Link>
             <Link to="/terms">{t('footer.terms')}</Link>
             <Link to="/privacy">{t('footer.privacy')}</Link>
             <Link to="/grievance">{t('footer.grievance')}</Link>
           </div>
           <Disclaimer />
-        </div>
-      </footer>
+        </section>
+      </div>
+
+      <footer className="solid-footer" />
     </>
   );
 }

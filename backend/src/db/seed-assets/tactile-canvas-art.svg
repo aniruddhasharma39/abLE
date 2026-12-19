@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 800">
+  <defs>
+    <linearGradient id="canvasBg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#f6efe5"/>
+      <stop offset="50%" stop-color="#ede1d1"/>
+      <stop offset="100%" stop-color="#e5d4be"/>
+    </linearGradient>
+    <radialGradient id="sunGlow" cx="65%" cy="32%" r="48%">
+      <stop offset="0%" stop-color="#f59e0b" stop-opacity="0.88"/>
+      <stop offset="65%" stop-color="#d97706" stop-opacity="0.45"/>
+      <stop offset="100%" stop-color="#d97706" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="800" height="800" fill="url(#canvasBg)"/>
+  <circle cx="520" cy="260" r="240" fill="url(#sunGlow)"/>
+  <path d="M60 540 C180 390, 340 620, 480 440 C600 290, 690 420, 760 320" fill="none" stroke="#0b4f6c" stroke-width="34" stroke-linecap="round" opacity="0.82"/>
+  <path d="M90 610 C220 470, 390 680, 540 500 C630 390, 710 470, 760 410" fill="none" stroke="#2d8a7a" stroke-width="22" stroke-linecap="round" opacity="0.78"/>
+  <circle cx="240" cy="300" r="88" fill="#d96b43" opacity="0.85"/>
+  <circle cx="240" cy="300" r="52" fill="none" stroke="#fdf8f0" stroke-width="8" stroke-dasharray="14 10"/>
+  <circle cx="520" cy="260" r="74" fill="#eab308" opacity="0.9"/>
+  <circle cx="420" cy="610" r="64" fill="#6b46c1" opacity="0.72"/>
+  <path d="M160 680 Q400 580 680 690" fill="none" stroke="#b45309" stroke-width="14" stroke-linecap="round" opacity="0.7"/>
+  <g fill="#ffffff" opacity="0.75">
+    <circle cx="215" cy="275" r="7"/>
+    <circle cx="265" cy="275" r="7"/>
+    <circle cx="240" cy="320" r="9"/>
+    <circle cx="505" cy="245" r="8"/>
+    <circle cx="540" cy="275" r="6"/>
+  </g>
+</svg>

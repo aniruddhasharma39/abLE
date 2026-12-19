@@ -13,6 +13,14 @@ const app = createApp({
   corsOrigin: env.CORS_ORIGIN,
   jwtSecret: env.JWT_SECRET,
   nodeEnv: env.NODE_ENV,
+  brevo:
+    env.BREVO_API_KEY && env.BREVO_SENDER_EMAIL
+      ? {
+          apiKey: env.BREVO_API_KEY,
+          senderEmail: env.BREVO_SENDER_EMAIL,
+          senderName: env.BREVO_SENDER_NAME,
+        }
+      : undefined,
 });
 
 app.listen(env.PORT, () => {

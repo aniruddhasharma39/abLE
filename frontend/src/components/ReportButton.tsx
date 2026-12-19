@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { apiFetch } from '../api/client';
+import { useToast } from './ToastContext';
 
 export interface ReportButtonProps {
   targetType: 'USER' | 'LISTING' | 'INQUIRY' | 'PROFILE';
@@ -20,6 +21,7 @@ const REASON_CODES = [
 
 export function ReportButton({ targetType, targetId }: ReportButtonProps) {
   const { t } = useTranslation();
+  const { showToast } = useToast();
   const [open, setOpen] = useState(false);
   const [reasonCode, setReasonCode] = useState<(typeof REASON_CODES)[number]>('SPAM');
   const [note, setNote] = useState('');
@@ -48,11 +50,15 @@ export function ReportButton({ targetType, targetId }: ReportButtonProps) {
           note: note.trim() || undefined,
         }),
       });
-      setStatusMessage(t('mod.reportSuccess', { ref: res.referenceCode }));
+      const successMsg = t('mod.reportSuccess', { ref: res.referenceCode });
+      setStatusMessage(successMsg);
+      showToast(successMsg);
       setNote('');
       setOpen(false);
     } catch {
-      setErrorMessage(t('mod.reportFailed'));
+      const errMsg = t('mod.reportFailed');
+      setErrorMessage(errMsg);
+      showToast(errMsg);
     } finally {
       setSubmitting(false);
     }

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { apiFetch } from '../api/client';
+import { useToast } from '../components/ToastContext';
 
 interface ConsentItem {
   consent_id: string;
@@ -12,6 +13,7 @@ interface ConsentItem {
 
 export default function ConsentSettingsPage() {
   const { t } = useTranslation();
+  const { showToast } = useToast();
   const [consents, setConsents] = useState<ConsentItem[]>([]);
   const [error, setError] = useState('');
   const [statusMsg, setStatusMsg] = useState('');
@@ -32,15 +34,22 @@ export default function ConsentSettingsPage() {
 
   const handleWithdraw = async (purpose: string) => {
     if (!token) return;
-    await apiFetch('/settings/consent/withdraw', {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${token}` },
-      body: JSON.stringify({ purpose }),
-    });
-    setConsents((prev) =>
-      prev.map((c) => (c.purpose === purpose ? { ...c, withdrawn_at: new Date().toISOString() } : c)),
-    );
-    setStatusMsg(t('consent.withdrawn'));
+    try {
+      await apiFetch('/settings/consent/withdraw', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ purpose }),
+      });
+      setConsents((prev) =>
+        prev.map((c) => (c.purpose === purpose ? { ...c, withdrawn_at: new Date().toISOString() } : c)),
+      );
+      setStatusMsg(t('consent.withdrawn'));
+      showToast(t('consent.withdrawn'));
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Failed to withdraw consent';
+      setError(msg);
+      showToast(msg);
+    }
   };
 
   return (

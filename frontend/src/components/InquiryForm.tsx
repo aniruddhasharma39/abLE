@@ -1,12 +1,14 @@
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { apiFetch } from '../api/client';
+import { apiFetch, notifyActivityUpdated } from '../api/client';
+import { useToast } from './ToastContext';
 
 interface InquiryFormProps {
   sellerId: string;
   listingId?: string;
   listingType?: 'PRODUCT' | 'SERVICE';
   resubmitOfInquiryId?: string;
+  embedded?: boolean;
   onSubmitted?: () => void;
 }
 
@@ -15,9 +17,11 @@ export function InquiryForm({
   listingId,
   listingType = 'PRODUCT',
   resubmitOfInquiryId,
+  embedded = false,
   onSubmitted,
 }: InquiryFormProps) {
   const { t } = useTranslation();
+  const { showToast } = useToast();
   const errorRef = useRef<HTMLDivElement>(null);
   const [needType, setNeedType] = useState<'INDIVIDUAL' | 'CORPORATE'>('INDIVIDUAL');
   const [orgName, setOrgName] = useState('');
@@ -63,22 +67,31 @@ export function InquiryForm({
           resubmitOfInquiryId: resubmitOfInquiryId ?? null,
         }),
       });
-      setStatusMsg(
-        res.moqWarning
-          ? `${t('inquiries.submittedSuccess')} ${res.moqWarning}`
-          : t('inquiries.submittedSuccess'),
-      );
+      const successText = res.moqWarning
+        ? `${t('inquiries.submittedSuccess')} ${res.moqWarning}`
+        : t('inquiries.submittedSuccess');
+      setStatusMsg(successText);
+      showToast(successText);
+      notifyActivityUpdated();
       setMessage('');
       onSubmitted?.();
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : t('auth.requiredField'));
+      const msg = err instanceof Error ? err.message : t('auth.requiredField');
+      setErrorMsg(msg);
+      showToast(msg);
       setTimeout(() => errorRef.current?.focus(), 0);
     }
   };
 
   return (
-    <section aria-labelledby="inquiry-form-heading" className="form-card" style={{ marginTop: '20px' }}>
-      <h2 id="inquiry-form-heading">{t('inquiries.formHeading')}</h2>
+    <section
+      aria-labelledby="inquiry-form-heading"
+      className={embedded ? undefined : 'form-card'}
+      style={embedded ? undefined : { marginTop: '20px' }}
+    >
+      <h2 id="inquiry-form-heading" style={embedded ? { marginTop: 0, marginBottom: '12px' } : undefined}>
+        {t('inquiries.formHeading')}
+      </h2>
       {errorMsg && (
         <div ref={errorRef} tabIndex={-1} className="error-summary" role="alert">
           <p>{errorMsg}</p>

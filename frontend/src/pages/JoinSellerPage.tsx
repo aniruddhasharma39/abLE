@@ -153,7 +153,7 @@ export default function JoinSellerPage() {
   };
 
   const handleRequestOtp = async () => {
-    const target = mobile.trim() || email.trim();
+    const target = email.trim() || mobile.trim();
     if (!target) {
       setErrors({ contact: t('onboarding.contactRequired') });
       setTimeout(() => errorSummaryRef.current?.focus(), 0);

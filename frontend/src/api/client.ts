@@ -2,14 +2,14 @@ const API_BASE = import.meta.env.VITE_API_BASE_URL ?? '/api';
 
 let refreshPromise: Promise<string | null> | null = null;
 
-export function decodeJwtPayload(token: string): { role?: string; exp?: number } | null {
+export function decodeJwtPayload(token: string): { sub?: string; role?: string; exp?: number } | null {
   try {
     const parts = token.split('.');
     const payloadPart = parts[1];
     if (parts.length !== 3 || !payloadPart) return null;
     const base64 = payloadPart.replace(/-/g, '+').replace(/_/g, '/');
     const padded = base64 + '='.repeat((4 - (base64.length % 4)) % 4);
-    return JSON.parse(window.atob(padded)) as { role?: string; exp?: number };
+    return JSON.parse(window.atob(padded)) as { sub?: string; role?: string; exp?: number };
   } catch {
     return null;
   }
@@ -23,7 +23,7 @@ export function clearStoredSession(): void {
   window.localStorage.removeItem('divyang_admin_scope');
 }
 
-export async function ensureValidAccessToken(): Promise<string | null> {
+export async function ensureValidAccessToken(forceRefresh = false): Promise<string | null> {
   if (typeof window === 'undefined') return null;
   const token = window.localStorage.getItem('divyang_token');
   if (!token) return null;
@@ -33,7 +33,7 @@ export async function ensureValidAccessToken(): Promise<string | null> {
   if (!payload || typeof payload.exp !== 'number') {
     return token;
   }
-  if (payload.exp * 1000 > Date.now() + 10_000) {
+  if (!forceRefresh && payload.exp * 1000 > Date.now() + 5 * 60_000) {
     return token;
   }
 
@@ -74,6 +74,39 @@ export async function ensureValidAccessToken(): Promise<string | null> {
   }
 
   return refreshPromise;
+}
+
+export function notifyActivityUpdated(): void {
+  if (typeof window === 'undefined') return;
+  window.dispatchEvent(new CustomEvent('able:notifications-changed'));
+}
+
+const SEEN_INQ_KEY_PREFIX = 'able_seen_inq_';
+
+export function getSeenSellerInquiryIds(userId: string | null | undefined): Set<string> {
+  if (typeof window === 'undefined') return new Set();
+  try {
+    const raw = window.localStorage.getItem(`${SEEN_INQ_KEY_PREFIX}${userId ?? 'anon'}`);
+    if (!raw) return new Set();
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? new Set(parsed.filter((v): v is string => typeof v === 'string')) : new Set();
+  } catch {
+    return new Set();
+  }
+}
+
+export function markSellerInquiriesSeen(userId: string | null | undefined, inquiryIds: string[]): void {
+  if (typeof window === 'undefined' || inquiryIds.length === 0) return;
+  try {
+    const existing = getSeenSellerInquiryIds(userId);
+    for (const id of inquiryIds) {
+      if (id) existing.add(id);
+    }
+    const recent = [...existing].slice(-200);
+    window.localStorage.setItem(`${SEEN_INQ_KEY_PREFIX}${userId ?? 'anon'}`, JSON.stringify(recent));
+  } catch {
+    // Ignore storage quota issues
+  }
 }
 
 export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {

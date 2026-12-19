@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { apiFetch } from '../api/client';
 import { useToast } from '../components/ToastContext';
+import { ChevronIcon, FilterSlidersIcon, SortArrowsIcon } from '../components/Icons';
 
 interface QueueItem {
   verification_id: string;
@@ -77,8 +78,11 @@ export default function AdminVerificationsPage() {
         <h1 id="admin-verif-heading" style={{ fontSize: 'clamp(1.8rem, 4vw, 2.4rem)' }}>
           {t('udid.adminHeading')}
         </h1>
-        <button type="button" className="chip" aria-expanded={filtersOpen} onClick={() => setFiltersOpen((p) => !p)}>
-          ⚙ {t('search.toggleFilters')}
+        <button type="button" className="chip filter-toggle-btn" aria-expanded={filtersOpen} onClick={() => setFiltersOpen((p) => !p)}>
+          <FilterSlidersIcon />
+          <SortArrowsIcon />
+          <span>{t('search.toggleFilters')}</span>
+          <ChevronIcon expanded={filtersOpen} />
         </button>
       </div>
 

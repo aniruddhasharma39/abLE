@@ -12,6 +12,7 @@ import {
 import { generateRefreshToken, REFRESH_TOKEN_TTL_DAYS, signAccessToken } from '../auth/tokens.js';
 import type { CaptchaProvider } from '../auth/captcha.js';
 import type { NotificationProvider } from '../notifications/provider.js';
+import { renderAccessibleEmail } from '../notifications/service.js';
 import { writeAuditLog } from '../audit/logger.js';
 import { isAdminScopeAllowedForCapability, type AdminScope } from '../middleware/auth.js';
 import { ALL_CAPABILITIES, authorize, type Capability, type RbacRole } from '../rbac/matrix.js';
@@ -89,11 +90,38 @@ async function checkRateLimit(pool: Pool, accountKey: string, ip: string): Promi
   return null;
 }
 
+function normalizeOtpTarget(raw: string): string {
+  const trimmed = raw.trim();
+  return trimmed.includes('@') ? trimmed.toLowerCase() : trimmed;
+}
+
+async function resolveRegistrationOtpTarget(
+  pool: Pool,
+  email?: string,
+  mobile?: string,
+): Promise<{ target: string; channel: 'email' | 'mobile' } | null> {
+  const normEmail = email?.trim() ? normalizeOtpTarget(email) : null;
+  const normMobile = mobile?.trim() || null;
+  if (normEmail && !normMobile) return { target: normEmail, channel: 'email' };
+  if (normMobile && !normEmail) return { target: normMobile, channel: 'mobile' };
+  if (!normEmail || !normMobile) return null;
+
+  const latest = await pool.query<{ target: string }>(
+    'SELECT target FROM otp_challenges WHERE target = $1 OR target = $2 ORDER BY created_at DESC LIMIT 1',
+    [normEmail, normMobile],
+  );
+  if (latest.rows[0]?.target === normMobile) {
+    return { target: normMobile, channel: 'mobile' };
+  }
+  return { target: normEmail, channel: 'email' };
+}
+
 async function verifyAndConsumeOtp(
   pool: Pool,
   target: string,
   code: string,
 ): Promise<{ ok: true } | { ok: false; status: number; code: string; message: string }> {
+  const normalizedTarget = normalizeOtpTarget(target);
   const challengeRes = await pool.query<{
     challenge_id: string;
     code_hash: string;
@@ -103,7 +131,7 @@ async function verifyAndConsumeOtp(
     consumed_at: Date | null;
   }>(
     'SELECT challenge_id, code_hash, attempts, locked_until, expires_at, consumed_at FROM otp_challenges WHERE target = $1 ORDER BY created_at DESC LIMIT 1',
-    [target],
+    [normalizedTarget],
   );
   const challenge = challengeRes.rows[0];
   if (!challenge) {
@@ -173,13 +201,17 @@ export function createAuthRouter(deps: AuthRouterDeps): Router {
 
     let otpVerifiedChannel: 'mobile' | 'email' | null = null;
     if (data.otpCode) {
-      const otpTarget = (data.mobile ?? data.email)!;
-      const otpResult = await verifyAndConsumeOtp(pool, otpTarget, data.otpCode);
+      const resolved = await resolveRegistrationOtpTarget(pool, data.email, data.mobile);
+      if (!resolved) {
+        res.status(400).json({ error: { code: 'VALIDATION_ERROR', message: 'Provide either an email or mobile number.' } });
+        return;
+      }
+      const otpResult = await verifyAndConsumeOtp(pool, resolved.target, data.otpCode);
       if (!otpResult.ok) {
         res.status(otpResult.status).json({ error: { code: otpResult.code, message: otpResult.message } });
         return;
       }
-      otpVerifiedChannel = data.mobile ? 'mobile' : 'email';
+      otpVerifiedChannel = resolved.channel;
     }
 
     let passwordHash: string | null = null;
@@ -298,13 +330,17 @@ export function createAuthRouter(deps: AuthRouterDeps): Router {
 
     let otpVerifiedChannel: 'mobile' | 'email' | null = null;
     if (data.otpCode) {
-      const otpTarget = (data.mobile ?? data.email)!;
-      const otpResult = await verifyAndConsumeOtp(pool, otpTarget, data.otpCode);
+      const resolved = await resolveRegistrationOtpTarget(pool, data.email, data.mobile);
+      if (!resolved) {
+        res.status(400).json({ error: { code: 'VALIDATION_ERROR', message: 'Provide either an email or mobile number.' } });
+        return;
+      }
+      const otpResult = await verifyAndConsumeOtp(pool, resolved.target, data.otpCode);
       if (!otpResult.ok) {
         res.status(otpResult.status).json({ error: { code: otpResult.code, message: otpResult.message } });
         return;
       }
-      otpVerifiedChannel = data.mobile ? 'mobile' : 'email';
+      otpVerifiedChannel = resolved.channel;
     }
 
     let passwordHash: string | null = null;
@@ -536,7 +572,7 @@ export function createAuthRouter(deps: AuthRouterDeps): Router {
   });
 
   router.post('/auth/otp/request', async (req: Request, res: Response) => {
-    const target = String(req.body?.target ?? '').trim();
+    const target = normalizeOtpTarget(String(req.body?.target ?? ''));
     if (!target) {
       res.status(400).json({ error: { code: 'VALIDATION_ERROR', message: 'Mobile or email is required.' } });
       return;
@@ -586,20 +622,39 @@ export function createAuthRouter(deps: AuthRouterDeps): Router {
 
     const code = generateOtpCode();
     const expiresAt = new Date(Date.now() + OTP_EXPIRY_MINUTES * 60_000);
-    await pool.query(
-      'INSERT INTO otp_challenges (target, code_hash, expires_at) VALUES ($1, $2, $3)',
+    const inserted = await pool.query<{ challenge_id: string }>(
+      'INSERT INTO otp_challenges (target, code_hash, expires_at) VALUES ($1, $2, $3) RETURNING challenge_id',
       [target, hashToken(code), expiresAt],
     );
-    if (target.includes('@')) {
-      await notifications.sendEmail(target, 'Your verification code', `Your OTP code is ${code}. Valid for 5 minutes.`);
-    } else {
-      await notifications.sendSms(target, `Your Divyang Marketplace OTP is ${code}. Valid for 5 minutes.`);
+    try {
+      if (target.includes('@')) {
+        const { htmlBody, textBody } = renderAccessibleEmail(
+          'Your PRISM Verification Code',
+          'Your PRISM Email Verification Code',
+          [
+            `Your 6-digit verification code (OTP) is: ${code}`,
+            `Enter this code within ${OTP_EXPIRY_MINUTES} minutes to verify your email address.`,
+            'If you did not request this code, you can safely ignore this email.',
+          ],
+        );
+        await notifications.sendEmail(target, 'Your PRISM Verification Code', textBody, htmlBody);
+      } else {
+        await notifications.sendSms(target, `Your Divyang Marketplace OTP is ${code}. Valid for 5 minutes.`);
+      }
+    } catch (err) {
+      const challengeId = inserted.rows[0]?.challenge_id;
+      if (challengeId) {
+        await pool.query('DELETE FROM otp_challenges WHERE challenge_id = $1', [challengeId]).catch(() => {});
+      }
+      const message = err instanceof Error ? err.message : 'Failed to deliver verification code.';
+      res.status(502).json({ error: { code: 'OTP_DELIVERY_FAILED', message } });
+      return;
     }
     res.status(200).json({ message: genericMsg });
   });
 
   router.post('/auth/otp/verify', async (req: Request, res: Response) => {
-    const target = String(req.body?.target ?? '').trim();
+    const target = normalizeOtpTarget(String(req.body?.target ?? ''));
     const code = String(req.body?.code ?? '').trim();
     const result = await verifyAndConsumeOtp(pool, target, code);
     if (!result.ok) {
@@ -610,13 +665,13 @@ export function createAuthRouter(deps: AuthRouterDeps): Router {
   });
 
   router.post('/auth/otp/login', async (req: Request, res: Response) => {
-    const mobile = String(req.body?.mobile ?? '').trim();
+    const target = normalizeOtpTarget(String(req.body?.target ?? req.body?.email ?? req.body?.mobile ?? ''));
     const otpCode = String(req.body?.otpCode ?? '').trim();
-    if (!mobile || !otpCode) {
-      res.status(400).json({ error: { code: 'VALIDATION_ERROR', message: 'Mobile number and OTP code are required.' } });
+    if (!target || !otpCode) {
+      res.status(400).json({ error: { code: 'VALIDATION_ERROR', message: 'Email or mobile number and OTP code are required.' } });
       return;
     }
-    const otpResult = await verifyAndConsumeOtp(pool, mobile, otpCode);
+    const otpResult = await verifyAndConsumeOtp(pool, target, otpCode);
     if (!otpResult.ok) {
       res.status(otpResult.status).json({ error: { code: otpResult.code, message: otpResult.message } });
       return;
@@ -627,12 +682,12 @@ export function createAuthRouter(deps: AuthRouterDeps): Router {
       role: 'ADMIN' | 'BUYER' | 'SELLER';
       account_status: string;
     }>(
-      'SELECT user_id, role, account_status FROM users WHERE mobile = $1 LIMIT 1',
-      [mobile],
+      'SELECT user_id, role, account_status FROM users WHERE LOWER(email) = LOWER($1) OR mobile = $1 LIMIT 1',
+      [target],
     );
     const user = userRes.rows[0];
     if (!user || user.account_status !== 'ACTIVE' || user.role === 'ADMIN') {
-      res.status(401).json({ error: { code: 'INVALID_CREDENTIALS', message: 'Invalid mobile login or account requires password + MFA.' } });
+      res.status(401).json({ error: { code: 'INVALID_CREDENTIALS', message: 'Invalid OTP login or admin account must use email and password.' } });
       return;
     }
 
@@ -703,9 +758,8 @@ export function createAuthRouter(deps: AuthRouterDeps): Router {
       admin_scope?: AdminScope | null;
       password_hash: string | null;
       account_status: string;
-      mfa_secret_enc: string | null;
     }>(
-      'SELECT user_id, role, password_hash, account_status, mfa_secret_enc, admin_scope FROM users WHERE LOWER(email) = $1',
+      'SELECT user_id, role, password_hash, account_status, admin_scope FROM users WHERE LOWER(email) = $1',
       [email],
     );
     const user = userRes.rows[0];

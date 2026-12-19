@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { apiFetch } from '../api/client';
+import { useToast } from '../components/ToastContext';
 
 export default function SellerVerificationPage() {
   const { t } = useTranslation();
+  const { showToast } = useToast();
   const [status, setStatus] = useState<string>('DRAFT');
   const [maskedUdid, setMaskedUdid] = useState<string | null>(null);
   const [udidNumber, setUdidNumber] = useState('');
@@ -172,10 +174,12 @@ export default function SellerVerificationPage() {
       setMaskedUdid(res.maskedUdid);
       setMessage(t('udid.turnaround'));
       setUploadStatus('UDID verification submitted successfully.');
+      showToast('UDID verification submitted.');
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Submission failed';
       setErrorMsg(msg);
       setUploadStatus(`Submission failed: ${msg}`);
+      showToast(msg);
       if (msg.toLowerCase().includes('expiry')) {
         setFieldErrors({ validUntil: msg });
       } else if (msg.toLowerCase().includes('udid')) {

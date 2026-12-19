@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { apiFetch } from '../api/client';
+import { AuthImage } from '../components/AuthImage';
 import { InquiryForm } from '../components/InquiryForm';
 import { ReportButton } from '../components/ReportButton';
 import { useToast } from '../components/ToastContext';
@@ -44,14 +45,9 @@ interface PublicProfileData {
     priceLabel: string;
     city: string;
     state: string;
+    firstImage?: { url: string; altText: string } | null;
   }>;
 }
-
-const AVAILABILITY_SYMBOL: Record<'AVAILABLE' | 'LIMITED' | 'NOT_TAKING_ORDERS', string> = {
-  AVAILABLE: '●',
-  LIMITED: '◐',
-  NOT_TAKING_ORDERS: '■',
-};
 
 export default function PublicSellerProfilePage() {
   const { slug } = useParams<{ slug: string }>();
@@ -156,7 +152,6 @@ export default function PublicSellerProfilePage() {
   }
 
   const availText = t(`profile.avail_${profile.availabilityStatus}`);
-  const availIcon = AVAILABILITY_SYMBOL[profile.availabilityStatus] ?? '●';
   const isLoggedIn = Boolean(typeof window !== 'undefined' && window.localStorage.getItem('divyang_token'));
 
   if (profile.isLimitedCard) {
@@ -167,8 +162,8 @@ export default function PublicSellerProfilePage() {
         </Link>
         <div className="card">
           {profile.verified && <span className="ver">{t('publicProfile.verifiedBadge')}</span>}
-          <span className="live">
-            <span aria-hidden="true">{availIcon}</span> {availText}
+          <span className="live" data-status={profile.availabilityStatus}>
+            {availText}
           </span>
           <h1 id="public-seller-heading" style={{ fontSize: 'clamp(1.8rem, 4vw, 2.6rem)' }}>
             {profile.displayName}
@@ -176,7 +171,7 @@ export default function PublicSellerProfilePage() {
           <p>{profile.headline}</p>
           <p className="m">{profile.city}, {profile.state}</p>
           {profile.firstImage && (
-            <img src={profile.firstImage.url} alt={profile.firstImage.altText} loading="lazy" style={{ width: '100%', maxWidth: '320px', aspectRatio: '1', objectFit: 'cover', borderRadius: '18px' }} />
+            <AuthImage src={profile.firstImage.url} alt={profile.firstImage.altText} loading="lazy" style={{ width: '100%', maxWidth: '320px', aspectRatio: '1', objectFit: 'cover', borderRadius: '18px' }} />
           )}
           <div className="status-banner" role="status" style={{ marginTop: '12px' }}>
             <p>{t('publicProfile.limitedNotice')}</p>
@@ -195,11 +190,18 @@ export default function PublicSellerProfilePage() {
         ← {t('nav.discover')}
       </Link>
 
-      <div className="pf">
+      <div className="pf pf-profile">
         <div className="pf-intro">
+          {profile.coverImage && (
+            <AuthImage
+              src={profile.coverImage.url}
+              alt={profile.coverImage.altText || `${profile.displayName} cover banner`}
+              className="pf-cover"
+            />
+          )}
           <div className="row" style={{ alignItems: 'center', gap: '18px' }}>
             {profile.photo ? (
-              <img src={profile.photo.url} alt={profile.photo.altText} className="av" loading="lazy" />
+              <AuthImage src={profile.photo.url} alt={profile.photo.altText} className="av" loading="lazy" />
             ) : (
               <div className="av" style={{ background: 'linear-gradient(160deg, #9fd8e6, #c9b8f5)' }}>
                 {profile.displayName.charAt(0)}
@@ -241,10 +243,10 @@ export default function PublicSellerProfilePage() {
           </div>
         </div>
 
-        {/* Mobile: inquiry card appears right after bio; >=720px: sticky right sidebar */}
+        {/* Integrated right panel inside main header band on >=720px; flows directly below bio on mobile */}
         <aside className="side" aria-labelledby="contact-heading">
-          <span className="live">
-            <span aria-hidden="true">{availIcon}</span> {availText}
+          <span className="live" data-status={profile.availabilityStatus}>
+            {availText}
           </span>
           <h2 id="contact-heading" style={{ margin: '10px 0 8px' }}>
             {t('publicProfile.contactHeading')}
@@ -293,7 +295,7 @@ export default function PublicSellerProfilePage() {
               <h2 id="gallery-heading">{t('publicProfile.galleryHeading')}</h2>
               <div className="gal">
                 {profile.gallery.map((img) => (
-                  <img key={img.mediaId} src={img.url} alt={img.altText} loading="lazy" />
+                  <AuthImage key={img.mediaId} src={img.url} alt={img.altText} loading="lazy" />
                 ))}
               </div>
             </section>
@@ -312,6 +314,13 @@ export default function PublicSellerProfilePage() {
                       aria-expanded={open}
                       onClick={() => setExpandedListings((p) => ({ ...p, [lst.listingId]: !open }))}
                     >
+                      {lst.firstImage && (
+                        <AuthImage
+                          src={lst.firstImage.url}
+                          alt={lst.firstImage.altText || lst.title}
+                          className="it-thumb"
+                        />
+                      )}
                       <span className="it-title">
                         <strong>{lst.title}</strong>
                         <br />

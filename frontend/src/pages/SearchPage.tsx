@@ -2,21 +2,18 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { apiFetch } from '../api/client';
+import { AuthImage } from '../components/AuthImage';
+import { ChevronIcon, FilterSlidersIcon, SearchLoupeIcon, SortArrowsIcon } from '../components/Icons';
 
 const TILE_COLORS = ['#9fd8e6', '#ffd488', '#c9b8f5', '#f5b39a', '#a6e3b4'];
 
-function SearchCardImage({ url, altText }: { url: string; altText: string }) {
-  const [failed, setFailed] = useState(false);
-  if (failed || !url) {
-    return null;
-  }
+function SearchCardImage({ url, altText, eager }: { url: string; altText: string; eager?: boolean }) {
   return (
-    <img
+    <AuthImage
       src={url}
       alt={altText}
-      loading="lazy"
-      className="tile-img"
-      onError={() => setFailed(true)}
+      loading={eager ? 'eager' : 'lazy'}
+      className="tile-photo"
     />
   );
 }
@@ -72,7 +69,18 @@ export default function SearchPage() {
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState('');
   const [filtersOpen, setFiltersOpen] = useState(() =>
-    typeof window !== 'undefined' ? window.innerWidth >= 720 : true,
+    Boolean(
+      searchParams.get('type') ||
+        searchParams.get('city') ||
+        searchParams.get('state') ||
+        searchParams.get('corporateBulk') ||
+        searchParams.get('priceMode') ||
+        searchParams.get('minPrice') ||
+        searchParams.get('maxPrice') ||
+        searchParams.get('includeMasked') ||
+        searchParams.get('availability') ||
+        (searchParams.get('sort') && searchParams.get('sort') !== 'relevance'),
+    ),
   );
 
   const [q, setQ] = useState(searchParams.get('q') ?? '');
@@ -182,6 +190,19 @@ export default function SearchPage() {
     }
   };
 
+  const activeFilterCount = [
+    type,
+    city.trim(),
+    state.trim(),
+    priceMode,
+    minPrice.trim(),
+    maxPrice.trim(),
+    availability,
+    corporateBulk ? '1' : '',
+    includeMasked ? '1' : '',
+    sort && sort !== 'relevance' ? sort : '',
+  ].filter(Boolean).length;
+
   const currentPage = results?.page ?? Number(searchParams.get('page') ?? 1);
   const totalPages = results?.totalPages ?? 1;
 
@@ -200,7 +221,7 @@ export default function SearchPage() {
       <form onSubmit={handleSubmit} role="search">
         <div className="search-bar-row">
           <div className="search-pill">
-            <span aria-hidden="true">⌕</span>
+            <SearchLoupeIcon />
             <label htmlFor="srch-q" className="skip-link">
               {t('search.queryLabel')}
             </label>
@@ -214,14 +235,18 @@ export default function SearchPage() {
           </div>
           <button
             type="button"
-            className="chip"
+            className="chip filter-toggle-btn"
             aria-expanded={filtersOpen}
+            aria-controls="search-filters-panel"
             onClick={() => setFiltersOpen((p) => !p)}
           >
-            <span aria-hidden="true">⚙</span>
+            <FilterSlidersIcon />
+            <SortArrowsIcon />
             <span>{t('search.toggleFilters')}</span>
+            {activeFilterCount > 0 && <span className="filter-count-pill">{activeFilterCount}</span>}
+            <ChevronIcon expanded={filtersOpen} />
           </button>
-          <button type="submit" className="btn" style={{ minHeight: '44px', padding: '10px 20px' }}>
+          <button type="submit" className="btn search-submit-btn">
             {t('search.submitBtn')}
           </button>
         </div>
@@ -255,9 +280,31 @@ export default function SearchPage() {
         </div>
 
         {filtersOpen && (
-          <div className="filter-drawer">
-            <div className="filter-grid">
-              <div className="field">
+          <div id="search-filters-panel" className="filter-drawer filter-bar-shell">
+            <div className="filter-drawer-head">
+              <div className="filter-drawer-title">
+                <FilterSlidersIcon />
+                <SortArrowsIcon />
+                <span>{t('search.toggleFilters')}</span>
+                {activeFilterCount > 0 && (
+                  <span className="badge filter-active-badge">
+                    {t('search.activeCount', { count: activeFilterCount })}
+                  </span>
+                )}
+              </div>
+              <button
+                type="button"
+                className="chip filter-collapse-btn"
+                aria-label={t('search.hideFilters')}
+                onClick={() => setFiltersOpen(false)}
+              >
+                <ChevronIcon expanded />
+                <span>{t('search.hideFilters')}</span>
+              </button>
+            </div>
+
+            <div className="filter-bar-row">
+              <div className="field filter-field">
                 <label htmlFor="srch-type">{t('catalogue.typeLabel')}</label>
                 <select id="srch-type" value={type} onChange={(e) => setType(e.target.value)}>
                   <option value="">{t('search.allTypes')}</option>
@@ -265,7 +312,7 @@ export default function SearchPage() {
                   <option value="SERVICE">{t('catalogue.typeService')}</option>
                 </select>
               </div>
-              <div className="field">
+              <div className="field filter-field">
                 <label htmlFor="srch-cat">{t('catalogue.categoryLabel')}</label>
                 <select id="srch-cat" value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>
                   <option value="">{t('search.allCategories')}</option>
@@ -276,15 +323,15 @@ export default function SearchPage() {
                   ))}
                 </select>
               </div>
-              <div className="field">
+              <div className="field filter-field">
                 <label htmlFor="srch-city">{t('search.cityLabel')}</label>
-                <input id="srch-city" type="text" value={city} onChange={(e) => setCity(e.target.value)} />
+                <input id="srch-city" type="text" placeholder="Jaipur, Kochi..." value={city} onChange={(e) => setCity(e.target.value)} />
               </div>
-              <div className="field">
+              <div className="field filter-field">
                 <label htmlFor="srch-state">{t('search.stateLabel')}</label>
-                <input id="srch-state" type="text" value={state} onChange={(e) => setState(e.target.value)} />
+                <input id="srch-state" type="text" placeholder="Rajasthan..." value={state} onChange={(e) => setState(e.target.value)} />
               </div>
-              <div className="field">
+              <div className="field filter-field">
                 <label htmlFor="srch-pmode">{t('catalogue.priceModeLabel')}</label>
                 <select id="srch-pmode" value={priceMode} onChange={(e) => setPriceMode(e.target.value)}>
                   <option value="">{t('search.allPriceModes')}</option>
@@ -293,15 +340,31 @@ export default function SearchPage() {
                   <option value="MASKED">{t('catalogue.priceMasked')}</option>
                 </select>
               </div>
-              <div className="field">
-                <label htmlFor="srch-min">{t('search.minPrice')}</label>
-                <input id="srch-min" type="number" min={0} value={minPrice} onChange={(e) => setMinPrice(e.target.value)} />
+              <div className="field filter-field filter-price-field">
+                <label htmlFor="srch-min">{t('search.priceRangeLabel')}</label>
+                <div className="filter-price-pair">
+                  <input
+                    id="srch-min"
+                    type="number"
+                    min={0}
+                    aria-label={t('search.minPrice')}
+                    placeholder={t('search.minShort')}
+                    value={minPrice}
+                    onChange={(e) => setMinPrice(e.target.value)}
+                  />
+                  <span className="filter-price-sep" aria-hidden="true">–</span>
+                  <input
+                    id="srch-max"
+                    type="number"
+                    min={0}
+                    aria-label={t('search.maxPrice')}
+                    placeholder={t('search.maxShort')}
+                    value={maxPrice}
+                    onChange={(e) => setMaxPrice(e.target.value)}
+                  />
+                </div>
               </div>
-              <div className="field">
-                <label htmlFor="srch-max">{t('search.maxPrice')}</label>
-                <input id="srch-max" type="number" min={0} value={maxPrice} onChange={(e) => setMaxPrice(e.target.value)} />
-              </div>
-              <div className="field">
+              <div className="field filter-field">
                 <label htmlFor="srch-avail">{t('profile.availability')}</label>
                 <select id="srch-avail" value={availability} onChange={(e) => setAvailability(e.target.value)}>
                   <option value="">{t('search.allAvailability')}</option>
@@ -310,7 +373,11 @@ export default function SearchPage() {
                   <option value="NOT_TAKING_ORDERS">{t('profile.avail_NOT_TAKING_ORDERS')}</option>
                 </select>
               </div>
-              <div className="field">
+            </div>
+
+            <div className="filter-bar-footer">
+              <div className="filter-sort-group">
+                <SortArrowsIcon />
                 <label htmlFor="srch-sort">{t('search.sortLabel')}</label>
                 <select id="srch-sort" value={sort} onChange={(e) => setSort(e.target.value)}>
                   <option value="relevance">{t('search.sortRelevance')}</option>
@@ -321,29 +388,29 @@ export default function SearchPage() {
                   <option value="recent_active">{t('search.sortRecentActive')}</option>
                 </select>
                 {!userCity.trim() && (
-                  <button type="button" className="chip" style={{ marginTop: '6px' }} onClick={handleEnableLocation}>
+                  <button type="button" className="chip sort-loc-btn" onClick={handleEnableLocation}>
                     {t('search.enableLocationBtn')}
                   </button>
                 )}
               </div>
-            </div>
-            <div className="row" style={{ marginTop: '8px', alignItems: 'center' }}>
-              <label className="checkbox-field" style={{ margin: 0 }}>
-                <input id="srch-bulk" type="checkbox" checked={corporateBulk} onChange={(e) => setCorporateBulk(e.target.checked)} />
-                <span>{t('search.corporateBulk')}</span>
-              </label>
-              <label className="checkbox-field" style={{ margin: 0 }}>
-                <input id="srch-masked-inc" type="checkbox" checked={includeMasked} onChange={(e) => setIncludeMasked(e.target.checked)} />
-                <span>{t('search.includeMasked')}</span>
-              </label>
-            </div>
-            <div className="row" style={{ marginTop: '12px' }}>
-              <button type="submit" className="btn">
-                {t('search.submitBtn')}
-              </button>
-              <button type="button" className="btn o" onClick={handleClear}>
-                {t('search.clearBtn')}
-              </button>
+              <div className="filter-check-group">
+                <label className="checkbox-field" style={{ margin: 0 }}>
+                  <input id="srch-bulk" type="checkbox" checked={corporateBulk} onChange={(e) => setCorporateBulk(e.target.checked)} />
+                  <span>{t('search.corporateBulk')}</span>
+                </label>
+                <label className="checkbox-field" style={{ margin: 0 }}>
+                  <input id="srch-masked-inc" type="checkbox" checked={includeMasked} onChange={(e) => setIncludeMasked(e.target.checked)} />
+                  <span>{t('search.includeMasked')}</span>
+                </label>
+              </div>
+              <div className="filter-bar-actions">
+                <button type="submit" className="btn pri">
+                  {t('search.applyBtn')}
+                </button>
+                <button type="button" className="btn sec" onClick={handleClear}>
+                  {t('search.clearBtn')}
+                </button>
+              </div>
             </div>
           </div>
         )}
@@ -396,39 +463,44 @@ export default function SearchPage() {
       {!loading && results && results.items.length > 0 && (
         <div className="grid" style={{ marginTop: '12px' }}>
           {results.items.map((item, idx) => (
-            <article
-              key={item.listingId}
-              className="tile"
-              style={{
-                background: `linear-gradient(160deg, ${TILE_COLORS[idx % 5]}, ${TILE_COLORS[(idx + 2) % 5]})`,
-              }}
-            >
-              {item.firstImage && (
-                <SearchCardImage url={item.firstImage.url} altText={item.firstImage.altText} />
-              )}
+            <article key={item.listingId} className="tile tile-card">
               <Link
                 to={`/l/${item.listingId}`}
-                style={{ color: '#0d1b2a', textDecoration: 'none', fontWeight: 700, fontSize: '1.05rem' }}
+                className="tile-media"
+                style={{
+                  background: `linear-gradient(145deg, ${TILE_COLORS[idx % 5]}, ${TILE_COLORS[(idx + 2) % 5]})`,
+                }}
               >
-                {item.title}
+                {item.firstImage ? (
+                  <SearchCardImage url={item.firstImage.url} altText={item.firstImage.altText || item.title} eager={idx < 8} />
+                ) : (
+                  <span className="tile-fallback-tag">
+                    {i18n.language === 'hi' ? item.categoryNameHi : item.categoryNameEn}
+                  </span>
+                )}
               </Link>
-              <span style={{ color: '#0d1b2a' }}>
-                {i18n.language === 'hi' ? item.categoryNameHi : item.categoryNameEn} · {item.city}
-              </span>
-              <span className="ver" style={{ marginTop: '6px', color: '#0d1b2a' }}>
-                {item.priceLabel}
-              </span>
-              {item.isLimitedCard ? (
-                <Link to="/login" style={{ color: '#0d1b2a', fontWeight: 600, marginTop: '4px' }}>
-                  {t('publicProfile.loginToView')}
+              <div className="tile-body">
+                <Link to={`/l/${item.listingId}`} className="tile-title-link">
+                  {item.title}
                 </Link>
-              ) : (
-                item.sellerSlug && (
-                  <Link to={`/s/${item.sellerSlug}`} style={{ color: '#0d1b2a', fontWeight: 600, marginTop: '4px' }}>
-                    {item.sellerName}
+                <span className="tile-sub">
+                  {i18n.language === 'hi' ? item.categoryNameHi : item.categoryNameEn} · {item.city}
+                </span>
+                <span className="ver tile-price">
+                  {item.priceLabel}
+                </span>
+                {item.isLimitedCard ? (
+                  <Link to="/login" className="tile-seller-link">
+                    {t('publicProfile.loginToView')}
                   </Link>
-                )
-              )}
+                ) : (
+                  item.sellerSlug && (
+                    <Link to={`/s/${item.sellerSlug}`} className="tile-seller-link">
+                      {item.sellerName}
+                    </Link>
+                  )
+                )}
+              </div>
             </article>
           ))}
         </div>

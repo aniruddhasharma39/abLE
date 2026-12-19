@@ -192,3 +192,93 @@ export async function dispatchNotification(
     ).catch(() => {});
   }
 }
+
+export async function recordInAppActivityNotification(
+  pool: Pool,
+  input: {
+    userId: string;
+    event: string;
+    message: string;
+    link: string;
+    metadata?: Record<string, unknown>;
+  },
+): Promise<void> {
+  await pool
+    .query(
+      'INSERT INTO notifications (user_id, event, channel, status, payload) VALUES ($1, $2, $3, $4, $5::jsonb)',
+      [
+        input.userId,
+        input.event,
+        'IN_APP',
+        'SENT',
+        JSON.stringify({
+          message: input.message,
+          link: input.link,
+          ...(input.metadata ?? {}),
+        }),
+      ],
+    )
+    .catch(() => {});
+}
+
+export function resolveNotificationLink(
+  event: string,
+  payload: Record<string, unknown>,
+  role?: string,
+): string {
+  if (typeof payload.link === 'string' && payload.link.startsWith('/')) {
+    return payload.link;
+  }
+  if (event.startsWith('PROFILE_') || event.startsWith('MEDIA_')) {
+    return typeof payload.slug === 'string' && payload.slug ? `/s/${payload.slug}` : '/seller/profile';
+  }
+  if (event.startsWith('LISTING_')) {
+    return '/seller/listings';
+  }
+  if (event === 'INQUIRY_NEW' || event === 'INQUIRY_REMINDER') {
+    return '/seller/inquiries';
+  }
+  if (event === 'INQUIRY_ACCEPTED' || event === 'INQUIRY_DECLINED_OR_EXPIRED') {
+    return role?.startsWith('SELLER') ? '/seller/inquiries' : '/buyer/inquiries';
+  }
+  if (event.startsWith('UDID_')) {
+    return '/seller/verification';
+  }
+  if (role === 'ADMIN') {
+    return '/admin/moderation';
+  }
+  return role?.startsWith('SELLER') ? '/seller/listings' : '/';
+}
+
+export function formatNotificationMessage(event: string, payload: Record<string, unknown>): string {
+  if (typeof payload.message === 'string' && payload.message.trim()) {
+    return payload.message;
+  }
+  const listingTitle = typeof payload.listingTitle === 'string' ? payload.listingTitle : '';
+  switch (event) {
+    case 'INQUIRY_NEW':
+      return listingTitle
+        ? `New inquiry received for "${listingTitle}".`
+        : 'New buyer inquiry received.';
+    case 'INQUIRY_REMINDER':
+      return listingTitle
+        ? `Reminder: please respond to inquiry for "${listingTitle}".`
+        : 'Reminder: respond to pending buyer inquiry.';
+    case 'INQUIRY_ACCEPTED':
+      return 'Inquiry accepted — contact details shared.';
+    case 'INQUIRY_DECLINED_OR_EXPIRED':
+      return 'An inquiry status was updated.';
+    case 'UDID_DECISION':
+      return 'Your UDID verification status was updated.';
+    case 'UDID_SUBMITTED':
+      return 'UDID verification submitted for review.';
+    case 'UDID_EXPIRY':
+      return 'Your UDID verification expires soon.';
+    case 'REPORT_STATUS':
+      return 'Moderation report status updated.';
+    case 'SUSPENSION_OR_APPEAL':
+      return 'Account or appeal review update available.';
+    default:
+      return event.replace(/_/g, ' ').toLowerCase();
+  }
+}

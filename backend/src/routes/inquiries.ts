@@ -12,7 +12,13 @@ import {
   type InquiryState,
 } from '../inquiries/stateMachine.js';
 import type { NotificationProvider } from '../notifications/provider.js';
-import { dispatchNotification, SRS_NOTIFICATION_MATRIX, type NotificationEventType } from '../notifications/service.js';
+import {
+  dispatchNotification,
+  formatNotificationMessage,
+  resolveNotificationLink,
+  SRS_NOTIFICATION_MATRIX,
+  type NotificationEventType,
+} from '../notifications/service.js';
 
 export interface InquiryLimitsConfig {
   maxPerDay: number;
@@ -385,7 +391,13 @@ export function createInquiriesRouter(deps: InquiriesRouterDeps): Router {
           'Log in to your Seller Inbox to accept or decline within 7 days. Buyer contact details remain protected until you accept.',
         ],
         smsVars: { needType: data.needType, listingTitle },
-        payload: { inquiryId, needType: data.needType, listingTitle },
+        payload: {
+          inquiryId,
+          needType: data.needType,
+          listingTitle,
+          link: '/seller/inquiries',
+          message: `New ${data.needType.toLowerCase()} inquiry for "${listingTitle}" in ${data.locationCity}.`,
+        },
       });
 
       res.status(201).json({
@@ -408,6 +420,9 @@ export function createInquiriesRouter(deps: InquiriesRouterDeps): Router {
         seller_slug: string | null;
         listing_id: string | null;
         listing_title: string | null;
+        listing_type: string | null;
+        listing_image_id: string | null;
+        listing_image_alt: string | null;
         need_type: string;
         quantity: number | null;
         event_date: string | null;
@@ -426,7 +441,9 @@ export function createInquiriesRouter(deps: InquiriesRouterDeps): Router {
         revoked_at: string | null;
       }>(
         `SELECT i.inquiry_id, i.seller_id, u.display_name AS seller_name, sp.slug AS seller_slug,
-                i.listing_id, l.title AS listing_title, i.need_type, i.quantity, i.event_date,
+                i.listing_id, l.title AS listing_title, l.type AS listing_type,
+                img.media_id AS listing_image_id, img.alt_text AS listing_image_alt,
+                i.need_type, i.quantity, i.event_date,
                 i.location_city, i.location_state, i.message, i.state, i.resubmit_count,
                 i.revealed_channels, i.submitted_at, i.expires_at, i.reveal_access_until,
                 sp.contact_phone_enc, sp.contact_email_enc, sp.contact_whatsapp_enc, cre.revoked_at
@@ -434,6 +451,14 @@ export function createInquiriesRouter(deps: InquiriesRouterDeps): Router {
          JOIN seller_profiles sp ON sp.seller_id = i.seller_id
          JOIN users u ON u.user_id = i.seller_id
          LEFT JOIN listings l ON l.listing_id = i.listing_id
+         LEFT JOIN LATERAL (
+           SELECT m.media_id, m.alt_text
+           FROM listing_images li
+           JOIN media_assets m ON m.media_id = li.media_id
+           WHERE li.listing_id = i.listing_id AND m.status <> 'REMOVED'
+           ORDER BY li.sort_order ASC
+           LIMIT 1
+         ) img ON TRUE
          LEFT JOIN contact_reveal_events cre ON cre.inquiry_id = i.inquiry_id
          WHERE i.buyer_id = $1 AND i.anonymized_at IS NULL
          ORDER BY i.submitted_at DESC`,
@@ -462,6 +487,10 @@ export function createInquiriesRouter(deps: InquiriesRouterDeps): Router {
             sellerSlug: r.seller_slug,
             listingId: r.listing_id,
             listingTitle: r.listing_title,
+            listingType: r.listing_type,
+            listingImage: r.listing_image_id
+              ? { url: `/api/media/${r.listing_image_id}`, altText: r.listing_image_alt ?? r.listing_title ?? r.seller_name }
+              : null,
             needType: r.need_type,
             quantity: r.quantity,
             eventDate: r.event_date,
@@ -494,6 +523,9 @@ export function createInquiriesRouter(deps: InquiriesRouterDeps): Router {
       buyer_name: string;
       listing_id: string | null;
       listing_title: string | null;
+      listing_type: string | null;
+      listing_image_id: string | null;
+      listing_image_alt: string | null;
       need_type: string;
       quantity: number | null;
       event_date: string | null;
@@ -513,6 +545,7 @@ export function createInquiriesRouter(deps: InquiriesRouterDeps): Router {
       expires_at: string;
     }>(
       `SELECT i.inquiry_id, i.buyer_id, u.display_name AS buyer_name, i.listing_id, l.title AS listing_title,
+              l.type AS listing_type, img.media_id AS listing_image_id, img.alt_text AS listing_image_alt,
               i.need_type, i.quantity, i.event_date, i.location_city, i.location_state, i.budget_inr,
               i.message, i.preferred_channel, i.org_name, i.designation, i.gstin,
               i.buyer_contact_snapshot_enc, i.state, i.decline_reason, i.declined_undo_until,
@@ -520,6 +553,14 @@ export function createInquiriesRouter(deps: InquiriesRouterDeps): Router {
        FROM inquiries i
        JOIN users u ON u.user_id = i.buyer_id
        LEFT JOIN listings l ON l.listing_id = i.listing_id
+       LEFT JOIN LATERAL (
+         SELECT m.media_id, m.alt_text
+         FROM listing_images li
+         JOIN media_assets m ON m.media_id = li.media_id
+         WHERE li.listing_id = i.listing_id AND m.status <> 'REMOVED'
+         ORDER BY li.sort_order ASC
+         LIMIT 1
+       ) img ON TRUE
        WHERE i.seller_id = $1
          AND ($2::text IS NULL OR i.state::text = $2)
          AND ($3::text IS NULL OR i.need_type::text = $3)
@@ -546,6 +587,10 @@ export function createInquiriesRouter(deps: InquiriesRouterDeps): Router {
           buyerName: r.buyer_name,
           listingId: r.listing_id,
           listingTitle: r.listing_title,
+          listingType: r.listing_type,
+          listingImage: r.listing_image_id
+            ? { url: `/api/media/${r.listing_image_id}`, altText: r.listing_image_alt ?? r.listing_title ?? r.buyer_name }
+            : null,
           needType: r.need_type,
           quantity: r.quantity,
           eventDate: r.event_date,
@@ -701,7 +746,12 @@ export function createInquiriesRouter(deps: InquiriesRouterDeps): Router {
           `Your inquiry (${id.slice(0, 8)}) has been accepted. Log in to view the seller's shared contact channels.`,
         ],
         smsVars: { inquiryRef: id.slice(0, 8) },
-        payload: { inquiryId: id, channels: selectedChannels },
+        payload: {
+          inquiryId: id,
+          channels: selectedChannels,
+          link: '/buyer/inquiries',
+          message: 'Your inquiry was accepted — seller contact details revealed.',
+        },
       });
 
       await dispatchNotification(pool, notifications, {
@@ -715,7 +765,11 @@ export function createInquiriesRouter(deps: InquiriesRouterDeps): Router {
           `You accepted inquiry (${id.slice(0, 8)}). Log in to your Seller Inbox to view ${buyerSnapshot.name ?? 'the buyer'}'s contact snapshot.`,
         ],
         smsVars: { inquiryRef: id.slice(0, 8) },
-        payload: { inquiryId: id },
+        payload: {
+          inquiryId: id,
+          link: '/seller/inquiries',
+          message: `Accepted inquiry (${id.slice(0, 8)}) from ${buyerSnapshot.name ?? 'buyer'}.`,
+        },
       });
 
       res.json({ inquiryId: id, state: 'ACCEPTED', channels: selectedChannels, buyerContact: buyerSnapshot });
@@ -1005,6 +1059,64 @@ export function createInquiriesRouter(deps: InquiriesRouterDeps): Router {
       );
     }
     res.json({ saved: true });
+  });
+
+  router.get('/notifications', async (req: Request, res: Response) => {
+    if (!req.authUser) {
+      res.status(401).json({ error: { code: 'UNAUTHORIZED', message: 'Login required.' } });
+      return;
+    }
+    const rows = await pool.query<{
+      notification_id: string;
+      event: string;
+      payload: Record<string, unknown> | null;
+      sent_at: string;
+    }>(
+      `SELECT notification_id, event, payload, sent_at
+       FROM notifications
+       WHERE user_id = $1 AND channel = 'IN_APP' AND status = 'SENT'
+       ORDER BY sent_at DESC
+       LIMIT 30`,
+      [req.authUser.userId],
+    );
+    const role = req.authUser.role;
+    res.json({
+      notifications: rows.rows.map((r) => {
+        const payload = r.payload ?? {};
+        return {
+          id: r.notification_id,
+          event: r.event,
+          text: formatNotificationMessage(r.event, payload),
+          link: resolveNotificationLink(r.event, payload, role),
+          sentAt: r.sent_at,
+        };
+      }),
+    });
+  });
+
+  router.post('/notifications/read-all', async (req: Request, res: Response) => {
+    if (!req.authUser) {
+      res.status(401).json({ error: { code: 'UNAUTHORIZED', message: 'Login required.' } });
+      return;
+    }
+    await pool.query(
+      "UPDATE notifications SET status = 'READ' WHERE user_id = $1 AND channel = 'IN_APP' AND status = 'SENT'",
+      [req.authUser.userId],
+    );
+    res.json({ cleared: true });
+  });
+
+  router.post('/notifications/:id/read', async (req: Request, res: Response) => {
+    if (!req.authUser) {
+      res.status(401).json({ error: { code: 'UNAUTHORIZED', message: 'Login required.' } });
+      return;
+    }
+    const id = String(req.params.id ?? '');
+    await pool.query(
+      "UPDATE notifications SET status = 'READ' WHERE notification_id = $1 AND user_id = $2 AND channel = 'IN_APP'",
+      [id, req.authUser.userId],
+    );
+    res.json({ read: true });
   });
 
   return router;

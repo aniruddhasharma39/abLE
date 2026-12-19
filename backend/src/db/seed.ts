@@ -1,10 +1,16 @@
 import 'dotenv/config';
 import crypto from 'node:crypto';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { loadEnv } from '../config/env.js';
 import { createPool } from './pool.js';
 import { hashPassword } from '../auth/password.js';
 import { encryptUdid } from '../udid/crypto.js';
 import { rebuildSearchIndex } from '../search/service.js';
+import { createSupabaseStorageAdapter, putStorageObject } from '../storage/adapter.js';
+
+const SEED_ASSETS_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), 'seed-assets');
 
 const ADMIN_TOTP_SECRET = 'JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP';
 
@@ -42,6 +48,35 @@ async function main() {
   }
 
   const pool = createPool(env.DATABASE_URL);
+  const storage = createSupabaseStorageAdapter(env.SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY);
+  const uploadedSeedKeys = new Set<string>();
+
+  async function ensureSeedMediaAsset(
+    ownerId: string,
+    kind: 'GALLERY' | 'LISTING',
+    assetFile: string,
+    altText: string,
+    sortOrder: number,
+  ): Promise<string> {
+    const filePath = path.join(SEED_ASSETS_DIR, assetFile);
+    const buffer = await fs.readFile(filePath);
+    const ext = path.extname(assetFile).toLowerCase();
+    const mimeType =
+      ext === '.svg' ? 'image/svg+xml' : ext === '.png' ? 'image/png' : ext === '.webp' ? 'image/webp' : 'image/jpeg';
+    const objectKey = `seed-assets/${assetFile}`;
+    if (!uploadedSeedKeys.has(objectKey)) {
+      await putStorageObject(storage, 'media-public', objectKey, buffer, mimeType);
+      uploadedSeedKeys.add(objectKey);
+    }
+    const mediaId = crypto.randomUUID();
+    await pool.query(
+      `INSERT INTO media_assets (media_id, owner_id, kind, object_key, mime_type, byte_size, alt_text, suggested_alt_text, sort_order)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $7, $8)`,
+      [mediaId, ownerId, kind, objectKey, mimeType, buffer.length, altText, sortOrder],
+    );
+    return mediaId;
+  }
+
   try {
     for (const user of SEED_USERS) {
       const passwordHash = await hashPassword(user.password);
@@ -258,23 +293,18 @@ async function main() {
         ],
       );
 
-      await pool.query("DELETE FROM media_assets WHERE owner_id = $1 AND object_key LIKE $2", [
-        sid,
-        `${sid}/gallery/seed-%`,
-      ]);
-      for (let i = 1; i <= 3; i++) {
-        const mediaId = crypto.randomUUID();
-        await pool.query(
-          `INSERT INTO media_assets (media_id, owner_id, kind, object_key, mime_type, byte_size, alt_text, suggested_alt_text, sort_order)
-           VALUES ($1, $2, 'GALLERY', $3, 'image/png', 128, $4, $4, $5)`,
-          [
-            mediaId,
-            sid,
-            `${sid}/gallery/seed-${i}`,
-            `${p.displayName} portfolio sample ${i}`,
-            i - 1,
-          ],
-        );
+      await pool.query(
+        "DELETE FROM media_assets WHERE owner_id = $1 AND (object_key LIKE $2 OR object_key LIKE 'seed-assets/%')",
+        [sid, `${sid}/gallery/seed-%`],
+      );
+      const galleryAssetsBySlug: Record<string, string[]> = {
+        'meera-blue-pottery': ['blue-pottery-tea-set.jpg', 'ceramic-tealight-holders.jpg', 'rajasthani-folk-dance.jpg'],
+        'arjun-verma-sitar': ['classical-sitar-concert.jpg', 'event-anchoring.jpg', 'rajasthani-folk-dance.jpg'],
+        'kavita-accessible-design': ['braille-greeting-kit.jpg', 'madhubani-wall-painting.jpg', 'banana-chips.jpg'],
+      };
+      const galleryAssets = galleryAssetsBySlug[p.slug] ?? ['blue-pottery-tea-set.jpg', 'bamboo-desk-organizer.jpg', 'beeswax-diwali-candles.jpg'];
+      for (let i = 0; i < galleryAssets.length; i++) {
+        await ensureSeedMediaAsset(sid, 'GALLERY', galleryAssets[i]!, `${p.displayName} portfolio sample ${i + 1}`, i);
       }
 
       if (p.isPerformer) {
@@ -346,6 +376,7 @@ async function main() {
         priceMin: number | null;
         priceMax: number | null;
         priceUnit: 'PER_PIECE' | 'PER_KG' | 'PER_HOUR' | 'PER_EVENT' | null;
+        imageFile: string;
         moq?: number;
         leadTimeDays?: number;
         shippingScope?: 'LOCAL_CITY' | 'WITHIN_STATE' | 'PAN_INDIA' | 'PICKUP_ONLY';
@@ -373,6 +404,7 @@ async function main() {
           priceMin: 1850,
           priceMax: null,
           priceUnit: 'PER_PIECE',
+          imageFile: 'blue-pottery-tea-set.jpg',
           moq: 1,
           leadTimeDays: 5,
           shippingScope: 'PAN_INDIA',
@@ -393,6 +425,7 @@ async function main() {
           priceMin: 450,
           priceMax: 1200,
           priceUnit: 'PER_PIECE',
+          imageFile: 'ceramic-tealight-holders.jpg',
           moq: 5,
           leadTimeDays: 4,
           shippingScope: 'PAN_INDIA',
@@ -413,6 +446,7 @@ async function main() {
           priceMin: 950,
           priceMax: null,
           priceUnit: 'PER_PIECE',
+          imageFile: 'braille-greeting-kit.jpg',
           moq: 10,
           leadTimeDays: 7,
           shippingScope: 'PAN_INDIA',
@@ -433,6 +467,7 @@ async function main() {
           priceMin: 3200,
           priceMax: null,
           priceUnit: 'PER_PIECE',
+          imageFile: 'tactile-canvas-art.svg',
           moq: 1,
           leadTimeDays: 10,
           shippingScope: 'WITHIN_STATE',
@@ -452,6 +487,7 @@ async function main() {
           priceMin: 680,
           priceMax: null,
           priceUnit: 'PER_KG',
+          imageFile: 'almond-dark-chocolates.jpg',
           moq: 2,
           leadTimeDays: 3,
           shippingScope: 'LOCAL_CITY',
@@ -473,12 +509,117 @@ async function main() {
           priceMin: 240,
           priceMax: 420,
           priceUnit: 'PER_KG',
+          imageFile: 'banana-chips.jpg',
           moq: 1,
           leadTimeDays: 2,
           shippingScope: 'PAN_INDIA',
           corporateBulk: false,
           customization: false,
           fssai: null,
+          city: 'Kochi',
+          state: 'Kerala',
+        },
+        {
+          sellerId: meeraId,
+          type: 'PRODUCT',
+          categoryKey: 'PRODUCT:Gift Hampers',
+          title: 'Hand-Poured Marigold Beeswax Candle Gift Hamper',
+          description: 'Eco-friendly soy and beeswax amber jar candles infused with dried marigold petals in a festive hamper box.',
+          tags: ['candles', 'gift hamper', 'diwali', 'beeswax'],
+          priceMode: 'PUBLIC_FIXED',
+          priceMin: 1250,
+          priceMax: null,
+          priceUnit: 'PER_PIECE',
+          imageFile: 'beeswax-diwali-candles.jpg',
+          moq: 4,
+          leadTimeDays: 4,
+          shippingScope: 'PAN_INDIA',
+          corporateBulk: true,
+          customization: true,
+          bulkCapacity: 250,
+          city: 'Jaipur',
+          state: 'Rajasthan',
+        },
+        {
+          sellerId: kavitaId,
+          type: 'PRODUCT',
+          categoryKey: 'PRODUCT:Paintings',
+          title: 'Hand-Painted Madhubani Tree of Life Wall Panel',
+          description: 'Traditional natural-pigment Madhubani folk painting on handmade deckled paper, ready for framing.',
+          tags: ['madhubani', 'painting', 'folk art'],
+          priceMode: 'STARTING_FROM_RANGE',
+          priceMin: 2400,
+          priceMax: 6500,
+          priceUnit: 'PER_PIECE',
+          imageFile: 'madhubani-wall-painting.jpg',
+          moq: 1,
+          leadTimeDays: 6,
+          shippingScope: 'PAN_INDIA',
+          corporateBulk: false,
+          customization: true,
+          city: 'Kochi',
+          state: 'Kerala',
+        },
+        {
+          sellerId: kavitaId,
+          type: 'PRODUCT',
+          categoryKey: 'PRODUCT:Art & Craft',
+          title: 'Handwoven Eco Bamboo Desk & Pen Organizer Set',
+          description: 'Sustainable handwoven bamboo pen stand and desk stationery tray crafted for offices and home studios.',
+          tags: ['bamboo', 'desk organizer', 'sustainable', 'craft'],
+          priceMode: 'PUBLIC_FIXED',
+          priceMin: 790,
+          priceMax: null,
+          priceUnit: 'PER_PIECE',
+          imageFile: 'bamboo-desk-organizer.jpg',
+          moq: 2,
+          leadTimeDays: 5,
+          shippingScope: 'PAN_INDIA',
+          corporateBulk: true,
+          customization: true,
+          bulkCapacity: 180,
+          city: 'Kochi',
+          state: 'Kerala',
+        },
+        {
+          sellerId: meeraId,
+          type: 'PRODUCT',
+          categoryKey: 'PRODUCT:Decoration Items',
+          title: 'Handcrafted Festive Marigold & Brass Bell Door Toran',
+          description: 'Reusable cloth marigold and beaded festive doorway garland accented with delicate brass bells.',
+          tags: ['toran', 'decor', 'festive', 'handmade'],
+          priceMode: 'PUBLIC_FIXED',
+          priceMin: 920,
+          priceMax: null,
+          priceUnit: 'PER_PIECE',
+          imageFile: 'brass-toran-decor.jpg',
+          moq: 2,
+          leadTimeDays: 3,
+          shippingScope: 'PAN_INDIA',
+          corporateBulk: true,
+          customization: false,
+          bulkCapacity: 200,
+          city: 'Jaipur',
+          state: 'Rajasthan',
+        },
+        {
+          sellerId: kavitaId,
+          type: 'PRODUCT',
+          categoryKey: 'PRODUCT:Chocolates',
+          title: 'Jaggery & Roasted Millet Cocoa Energy Truffles',
+          description: 'Healthy preservative-free millet and dark cacao truffles sweetened naturally with palm jaggery.',
+          tags: ['chocolates', 'truffles', 'jaggery', 'millet'],
+          priceMode: 'PUBLIC_FIXED',
+          priceMin: 540,
+          priceMax: null,
+          priceUnit: 'PER_PIECE',
+          imageFile: 'millet-energy-truffles.jpg',
+          moq: 2,
+          leadTimeDays: 3,
+          shippingScope: 'PAN_INDIA',
+          corporateBulk: true,
+          customization: false,
+          bulkCapacity: 150,
           city: 'Kochi',
           state: 'Kerala',
         },
@@ -493,6 +634,7 @@ async function main() {
           priceMin: 12000,
           priceMax: 35000,
           priceUnit: 'PER_EVENT',
+          imageFile: 'classical-sitar-concert.jpg',
           travelRadiusKm: 500,
           onlineOnly: false,
           eventTypes: ['Corporate', 'Wedding', 'School/College', 'Community'],
@@ -520,6 +662,7 @@ async function main() {
           priceMin: 15000,
           priceMax: null,
           priceUnit: 'PER_EVENT',
+          imageFile: 'event-anchoring.jpg',
           travelRadiusKm: 0,
           onlineOnly: true,
           eventTypes: ['Corporate', 'School/College', 'Community'],
@@ -547,6 +690,7 @@ async function main() {
           priceMin: 18000,
           priceMax: null,
           priceUnit: 'PER_EVENT',
+          imageFile: 'rajasthani-folk-dance.jpg',
           travelRadiusKm: 300,
           onlineOnly: false,
           eventTypes: ['Wedding', 'Corporate', 'Community'],
@@ -569,12 +713,7 @@ async function main() {
         const catId = categoryIds.get(l.categoryKey);
         if (!catId) continue;
 
-        const mediaId = crypto.randomUUID();
-        await pool.query(
-          `INSERT INTO media_assets (media_id, owner_id, kind, object_key, mime_type, byte_size, alt_text, suggested_alt_text, sort_order)
-           VALUES ($1, $2, 'LISTING', $3, 'image/png', 128, $4, $4, 0)`,
-          [mediaId, l.sellerId, `${l.sellerId}/listing/${mediaId}`, `${l.title} preview image`],
-        );
+        const mediaId = await ensureSeedMediaAsset(l.sellerId, 'LISTING', l.imageFile, `${l.title} preview image`, 0);
 
         const ins = await pool.query<{ listing_id: string }>(
           `INSERT INTO listings (

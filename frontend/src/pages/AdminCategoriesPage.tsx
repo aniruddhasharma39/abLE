@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { apiFetch } from '../api/client';
+import { useToast } from '../components/ToastContext';
 
 interface CategoryItem {
   categoryId: string;
@@ -12,6 +13,7 @@ interface CategoryItem {
 
 export default function AdminCategoriesPage() {
   const { t } = useTranslation();
+  const { showToast } = useToast();
   const [categories, setCategories] = useState<CategoryItem[]>([]);
   const [type, setType] = useState<'PRODUCT' | 'SERVICE'>('PRODUCT');
   const [nameEn, setNameEn] = useState('');
@@ -45,20 +47,30 @@ export default function AdminCategoriesPage() {
       setNameEn('');
       setNameHi('');
       setMessage('Category added.');
+      showToast('Category added.');
       await load();
     } catch (err) {
-      setMessage(err instanceof Error ? err.message : 'Failed to add category');
+      const msg = err instanceof Error ? err.message : 'Failed to add category';
+      setMessage(msg);
+      showToast(msg);
     }
   };
 
   const handleToggle = async (cat: CategoryItem) => {
     if (!token) return;
-    await apiFetch(`/admin/categories/${cat.categoryId}`, {
-      method: 'PATCH',
-      headers: { Authorization: `Bearer ${token}` },
-      body: JSON.stringify({ active: !cat.active }),
-    });
-    await load();
+    try {
+      await apiFetch(`/admin/categories/${cat.categoryId}`, {
+        method: 'PATCH',
+        headers: { Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ active: !cat.active }),
+      });
+      showToast(`Category ${cat.active ? 'deactivated' : 'activated'}.`);
+      await load();
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Failed to update category';
+      setMessage(msg);
+      showToast(msg);
+    }
   };
 
   return (

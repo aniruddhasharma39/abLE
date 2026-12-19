@@ -1,4 +1,6 @@
 import crypto from 'node:crypto';
+import fs from 'node:fs/promises';
+import path from 'node:path';
 import { Router, type Request, type Response } from 'express';
 import type { Pool } from 'pg';
 import { z } from 'zod';
@@ -27,6 +29,7 @@ import {
   type PriceUnit,
 } from '../privacy/engine.js';
 import { syncSellerInSearchIndex } from '../search/service.js';
+import { recordInAppActivityNotification } from '../notifications/service.js';
 
 export const MAX_GALLERY_IMAGES = 30;
 export const MAX_PROFILE_EMBEDS = 10;
@@ -98,6 +101,15 @@ function decryptOptional(enc: string | null): string | null {
   } catch {
     return null;
   }
+}
+
+async function resolveSellerPublicLink(pool: Pool, sellerId: string): Promise<string> {
+  const res = await pool.query<{ slug: string | null }>(
+    'SELECT slug FROM seller_profiles WHERE seller_id = $1',
+    [sellerId],
+  ).catch(() => ({ rows: [] as Array<{ slug: string | null }> }));
+  const slug = res.rows[0]?.slug;
+  return slug ? `/s/${slug}` : '/seller/profile';
 }
 
 function isSellerUser(role?: string): boolean {
@@ -419,6 +431,13 @@ export function createProfileRouter(deps: ProfileRouterDeps): Router {
       ).catch(() => {});
     }
     await syncSellerInSearchIndex(pool, sellerId).catch(() => {});
+    const publicLink = await resolveSellerPublicLink(pool, sellerId);
+    await recordInAppActivityNotification(pool, {
+      userId: sellerId,
+      event: 'PROFILE_UPDATED',
+      message: 'Seller profile details were updated.',
+      link: publicLink,
+    });
 
     res.json({ saved: true, pendingModeration: false });
   });
@@ -504,6 +523,12 @@ export function createProfileRouter(deps: ProfileRouterDeps): Router {
       requestId: req.requestId ?? null,
     });
     await syncSellerInSearchIndex(pool, sellerId).catch(() => {});
+    await recordInAppActivityNotification(pool, {
+      userId: sellerId,
+      event: 'PROFILE_SLUG_UPDATED',
+      message: `Public profile URL updated to /s/${newSlug}.`,
+      link: `/s/${newSlug}`,
+    });
 
     res.json({ slug: newSlug });
   });
@@ -604,6 +629,18 @@ export function createProfileRouter(deps: ProfileRouterDeps): Router {
       requestId: req.requestId ?? null,
     });
 
+    if (kind === 'COVER' || kind === 'PHOTO' || kind === 'GALLERY') {
+      const label =
+        kind === 'COVER' ? 'Cover banner' : kind === 'PHOTO' ? 'Profile photo' : 'Portfolio gallery image';
+      const publicLink = await resolveSellerPublicLink(pool, sellerId);
+      await recordInAppActivityNotification(pool, {
+        userId: sellerId,
+        event: `MEDIA_${kind}_UPDATED`,
+        message: `${label} updated on your profile.`,
+        link: publicLink,
+      });
+    }
+
     res.status(201).json({
       mediaId,
       kind,
@@ -667,6 +704,13 @@ export function createProfileRouter(deps: ProfileRouterDeps): Router {
       "UPDATE media_assets SET status = 'REMOVED', updated_at = NOW() WHERE media_id = $1 AND owner_id = $2",
       [id, req.authUser.userId],
     );
+    const publicLink = await resolveSellerPublicLink(pool, req.authUser.userId);
+    await recordInAppActivityNotification(pool, {
+      userId: req.authUser.userId,
+      event: 'MEDIA_REMOVED',
+      message: 'A media image was removed from your profile.',
+      link: publicLink,
+    });
     res.json({ deleted: true });
   });
 
@@ -861,6 +905,12 @@ export function createProfileRouter(deps: ProfileRouterDeps): Router {
       afterState: { slug: finalSlug, portfolioCount },
       requestId: req.requestId ?? null,
     });
+    await recordInAppActivityNotification(pool, {
+      userId: sellerId,
+      event: 'PROFILE_PUBLISHED',
+      message: `Your public profile is live at /s/${finalSlug}.`,
+      link: `/s/${finalSlug}`,
+    });
 
     res.json({ published: true, slug: finalSlug });
   });
@@ -880,8 +930,15 @@ export function createProfileRouter(deps: ProfileRouterDeps): Router {
       status: string;
       verification_state: string;
       published_at: string | null;
+      has_active_listing: boolean;
     }>(
-      `SELECT m.owner_id, m.object_key, m.mime_type, m.byte_size, m.alt_text, m.status, sp.verification_state, sp.published_at
+      `SELECT m.owner_id, m.object_key, m.mime_type, m.byte_size, m.alt_text, m.status,
+              sp.verification_state, sp.published_at,
+              EXISTS (
+                SELECT 1 FROM listing_images li
+                JOIN listings l ON l.listing_id = li.listing_id
+                WHERE li.media_id = m.media_id AND l.status = 'ACTIVE'
+              ) AS has_active_listing
        FROM media_assets m
        JOIN seller_profiles sp ON sp.seller_id = m.owner_id
        WHERE m.media_id = $1`,
@@ -895,18 +952,34 @@ export function createProfileRouter(deps: ProfileRouterDeps): Router {
 
     const isOwnerOrAdmin =
       req.authUser?.userId === asset.owner_id || req.authUser?.role === 'ADMIN';
-    if (!isOwnerOrAdmin && (asset.verification_state !== 'APPROVED' || !asset.published_at)) {
+    if (
+      !isOwnerOrAdmin &&
+      (asset.verification_state !== 'APPROVED' || (!asset.published_at && !asset.has_active_listing))
+    ) {
       res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Image not found.' } });
       return;
+    }
+
+    if (asset.object_key.startsWith('seed-assets/')) {
+      const assetFile = path.basename(asset.object_key);
+      const diskPath = path.resolve(process.cwd(), 'src', 'db', 'seed-assets', assetFile);
+      try {
+        const buf = await fs.readFile(diskPath);
+        res.setHeader('Content-Type', asset.mime_type || 'image/jpeg');
+        res.setHeader('Cache-Control', 'public, max-age=3600');
+        res.send(buf);
+        return;
+      } catch {
+        // fall through to storage adapter
+      }
     }
 
     const stored = await getStorageObject(storage, 'media-public', asset.object_key);
     if (!stored) {
       if (asset.byte_size === 128) {
-        const label = asset.alt_text.replace(/[<>&"']/g, '').slice(0, 48) || 'Showcase';
-        const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#9fd8e6"/><stop offset="50%" stop-color="#ffd488"/><stop offset="100%" stop-color="#c9b8f5"/></linearGradient></defs><rect width="400" height="400" fill="url(#g)"/><text x="200" y="205" text-anchor="middle" font-family="system-ui,sans-serif" font-size="20" font-weight="700" fill="#0d1b2a">${label}</text></svg>`;
+        const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#9fd8e6"/><stop offset="50%" stop-color="#ffd488"/><stop offset="100%" stop-color="#c9b8f5"/></linearGradient></defs><rect width="400" height="400" fill="url(#g)"/><circle cx="200" cy="200" r="96" fill="rgba(255,255,255,0.28)"/><path d="M200 132l68 118H132z" fill="none" stroke="rgba(13,27,42,0.45)" stroke-width="6" stroke-linejoin="round"/></svg>`;
         res.setHeader('Content-Type', 'image/svg+xml');
-        res.setHeader('Cache-Control', 'public, max-age=300');
+        res.setHeader('Cache-Control', 'public, max-age=3600');
         res.send(svg);
         return;
       }
@@ -914,7 +987,7 @@ export function createProfileRouter(deps: ProfileRouterDeps): Router {
       return;
     }
     res.setHeader('Content-Type', stored.contentType || asset.mime_type);
-    res.setHeader('Cache-Control', 'public, max-age=300');
+    res.setHeader('Cache-Control', 'public, max-age=3600');
     res.send(stored.buffer);
   });
 
@@ -1008,11 +1081,22 @@ export function createProfileRouter(deps: ProfileRouterDeps): Router {
       price_unit: PriceUnit | null;
       city: string;
       state: string;
+      first_image_id: string | null;
+      first_image_alt: string | null;
     }>(
-      `SELECT listing_id, type, title, price_mode, price_min, price_max, price_unit, city, state
-       FROM listings
-       WHERE seller_id = $1 AND status = 'ACTIVE'
-       ORDER BY updated_at DESC
+      `SELECT l.listing_id, l.type, l.title, l.price_mode, l.price_min, l.price_max, l.price_unit, l.city, l.state,
+              img.media_id AS first_image_id, img.alt_text AS first_image_alt
+       FROM listings l
+       LEFT JOIN LATERAL (
+         SELECT m.media_id, m.alt_text
+         FROM listing_images li
+         JOIN media_assets m ON m.media_id = li.media_id
+         WHERE li.listing_id = l.listing_id AND m.status <> 'REMOVED'
+         ORDER BY li.sort_order ASC
+         LIMIT 1
+       ) img ON TRUE
+       WHERE l.seller_id = $1 AND l.status = 'ACTIVE'
+       ORDER BY l.updated_at DESC
        LIMIT 50`,
       [sp.seller_id],
     );
@@ -1129,6 +1213,9 @@ export function createProfileRouter(deps: ProfileRouterDeps): Router {
         ),
         city: l.city,
         state: l.state,
+        firstImage: l.first_image_id
+          ? { url: `/api/media/${l.first_image_id}`, altText: l.first_image_alt ?? l.title }
+          : null,
       })),
       contactVisibility: sp.contact_visibility,
       canViewContact,

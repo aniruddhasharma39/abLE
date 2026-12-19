@@ -7,6 +7,7 @@ import { requireAdminScope, requireCapability } from '../middleware/auth.js';
 import { parseAndValidateEmbedUrl } from '../media/embeds.js';
 import { devContentScreener, type ContentModerationScreener } from '../moderation/screen.js';
 import { rebuildSearchIndex, syncListingInSearchIndex } from '../search/service.js';
+import { recordInAppActivityNotification } from '../notifications/service.js';
 import {
   resolveViewerRole,
   toPublicListingDto,
@@ -36,17 +37,17 @@ const sampleLinkInputSchema = z.object({
 
 const listingInputSchema = z.object({
   type: z.enum(['PRODUCT', 'SERVICE']),
-  categoryId: z.string().uuid(),
-  title: z.string().trim().min(3).max(100),
-  description: z.string().trim().min(10).max(3000),
+  categoryId: z.string().uuid('Please select a valid category.'),
+  title: z.string().trim().min(3, 'Title must be at least 3 characters.').max(100, 'Title must be 100 characters or less.'),
+  description: z.string().trim().min(10, 'Description must be at least 10 characters.').max(3000, 'Description must be 3000 characters or less.'),
   tags: z.array(z.string().trim().min(1).max(40)).max(10).default([]),
   priceMode: z.enum(['PUBLIC_FIXED', 'STARTING_FROM_RANGE', 'MASKED']).default('MASKED'),
-  priceMin: z.number().min(0.01).max(999_999_999).nullable().optional(),
-  priceMax: z.number().min(0.01).max(999_999_999).nullable().optional(),
+  priceMin: z.number().min(0.01, 'Minimum price must be at least ₹0.01.').max(999_999_999).nullable().optional(),
+  priceMax: z.number().min(0.01, 'Maximum price must be at least ₹0.01.').max(999_999_999).nullable().optional(),
   priceUnit: z.enum(['PER_PIECE', 'PER_KG', 'PER_HOUR', 'PER_EVENT']).nullable().optional(),
   imageIds: z.array(z.string().uuid()).min(1, 'At least 1 image is required.').max(10),
-  city: z.string().trim().min(1).max(80),
-  state: z.string().trim().min(1).max(80),
+  city: z.string().trim().min(1, 'City is required.').max(80),
+  state: z.string().trim().min(1, 'State is required.').max(80),
   activate: z.boolean().optional(),
   // Product fields
   moq: z.number().int().min(1).nullable().optional(),
@@ -226,18 +227,56 @@ export function createCatalogueRouter(deps: CatalogueRouterDeps): Router {
       category_id: string;
       category_name_en: string;
       title: string;
+      description: string;
+      tags: string[] | null;
       status: string;
       price_mode: PriceMode;
       price_min: string | null;
       price_max: string | null;
       price_unit: PriceUnit | null;
+      city: string;
+      state: string;
+      moq: number | null;
+      lead_time_days: number | null;
+      shipping_scope: string | null;
+      corporate_bulk_available: boolean;
+      customization_available: boolean;
+      bulk_capacity_per_month: number | null;
       fssai_number: string | null;
+      travel_radius_km: number | null;
+      online_only: boolean;
+      event_types: string[] | null;
+      group_size_range: string | null;
+      duration_range: string | null;
+      sample_links: Array<{ host?: string; originalUrl?: string; embedUrl?: string; title?: string }> | null;
+      first_image_id: string | null;
+      first_image_alt: string | null;
+      image_ids: string[] | null;
       updated_at: string;
     }>(
-      `SELECT l.listing_id, l.type, l.category_id, c.name_en AS category_name_en, l.title, l.status,
-              l.price_mode, l.price_min, l.price_max, l.price_unit, l.fssai_number, l.updated_at
+      `SELECT l.listing_id, l.type, l.category_id, c.name_en AS category_name_en, l.title, l.description, l.tags,
+              l.status, l.price_mode, l.price_min, l.price_max, l.price_unit, l.city, l.state,
+              l.moq, l.lead_time_days, l.shipping_scope, l.corporate_bulk_available, l.customization_available,
+              l.bulk_capacity_per_month, l.fssai_number, l.travel_radius_km, l.online_only, l.event_types,
+              l.group_size_range, l.duration_range, l.sample_links, l.updated_at,
+              img.media_id AS first_image_id, img.alt_text AS first_image_alt,
+              COALESCE(
+                (SELECT ARRAY_AGG(li2.media_id ORDER BY li2.sort_order ASC)
+                 FROM listing_images li2
+                 JOIN media_assets m2 ON m2.media_id = li2.media_id
+                 WHERE li2.listing_id = l.listing_id AND m2.status <> 'REMOVED'),
+                ARRAY[]::uuid[]
+              ) AS image_ids
        FROM listings l
        JOIN categories c ON c.category_id = l.category_id
+       LEFT JOIN LATERAL (
+         SELECT m.media_id, m.alt_text
+         FROM listing_images li
+         JOIN media_assets m ON m.media_id = li.media_id
+         WHERE li.listing_id = l.listing_id AND m.status <> 'REMOVED'
+         ORDER BY li.sort_order ASC
+         LIMIT 1
+       ) img ON TRUE
        WHERE l.seller_id = $1 AND l.status <> 'REMOVED'
        ORDER BY l.updated_at DESC`,
       [req.authUser.userId],
@@ -249,12 +288,32 @@ export function createCatalogueRouter(deps: CatalogueRouterDeps): Router {
         categoryId: r.category_id,
         categoryNameEn: r.category_name_en,
         title: r.title,
+        description: r.description,
+        tags: r.tags ?? [],
         status: r.status,
         priceMode: r.price_mode,
         priceMin: r.price_min !== null ? Number(r.price_min) : null,
         priceMax: r.price_max !== null ? Number(r.price_max) : null,
         priceUnit: r.price_unit,
+        city: r.city,
+        state: r.state,
+        moq: r.moq,
+        leadTimeDays: r.lead_time_days,
+        shippingScope: r.shipping_scope,
+        corporateBulkAvailable: r.corporate_bulk_available,
+        customizationAvailable: r.customization_available,
+        bulkCapacityPerMonth: r.bulk_capacity_per_month,
         fssaiNumber: r.fssai_number,
+        travelRadiusKm: r.travel_radius_km,
+        onlineOnly: r.online_only,
+        eventTypes: r.event_types ?? [],
+        groupSizeRange: r.group_size_range,
+        durationRange: r.duration_range,
+        sampleLinks: r.sample_links ?? [],
+        imageIds: r.image_ids ?? [],
+        firstImage: r.first_image_id
+          ? { url: `/api/media/${r.first_image_id}`, altText: r.first_image_alt ?? r.title }
+          : null,
         updatedAt: r.updated_at,
       })),
     });
@@ -442,6 +501,13 @@ export function createCatalogueRouter(deps: CatalogueRouterDeps): Router {
       requestId: req.requestId ?? null,
     });
     await syncListingInSearchIndex(pool, listingId).catch(() => {});
+    await recordInAppActivityNotification(pool, {
+      userId: sellerId,
+      event: 'LISTING_CREATED',
+      message: `New listing added: "${data.title}".`,
+      link: '/seller/listings',
+      metadata: { listingId, title: data.title },
+    });
 
     res.status(201).json({ listingId, status: initialStatus, priceMode: data.priceMode });
   });
@@ -454,7 +520,12 @@ export function createCatalogueRouter(deps: CatalogueRouterDeps): Router {
     const id = String(req.params.id ?? '');
     const parsed = listingInputSchema.partial().safeParse(req.body);
     if (!parsed.success) {
-      res.status(400).json({ error: { code: 'VALIDATION_ERROR', message: 'Invalid listing update.' } });
+      res.status(400).json({
+        error: {
+          code: 'VALIDATION_ERROR',
+          message: parsed.error.issues[0]?.message ?? 'Invalid listing update.',
+        },
+      });
       return;
     }
     const sellerId = req.authUser.userId;
@@ -535,6 +606,28 @@ export function createCatalogueRouter(deps: CatalogueRouterDeps): Router {
       }
     }
 
+    let validatedSamples: Array<{ host: string; originalUrl: string; embedUrl: string; title: string }> | null = null;
+    if (existing.type === 'SERVICE' && data.sampleLinks !== undefined) {
+      if (data.sampleLinks.length === 0) {
+        res.status(400).json({
+          error: {
+            code: 'SAMPLE_LINK_REQUIRED',
+            message: 'Services require at least 1 audio/video sample link from YouTube, Vimeo, SoundCloud, or Instagram.',
+          },
+        });
+        return;
+      }
+      validatedSamples = [];
+      for (const link of data.sampleLinks) {
+        const check = parseAndValidateEmbedUrl(link.url);
+        if (!check.ok) {
+          res.status(400).json({ error: { code: 'UNSUPPORTED_EMBED_HOST', message: check.reason } });
+          return;
+        }
+        validatedSamples.push({ ...check.value, title: link.title });
+      }
+    }
+
     await pool.query(
       `UPDATE listings
        SET title = COALESCE($1, title),
@@ -548,8 +641,20 @@ export function createCatalogueRouter(deps: CatalogueRouterDeps): Router {
            fssai_number = CASE WHEN $9::boolean THEN $10 ELSE fssai_number END,
            city = COALESCE($11, city),
            state = COALESCE($12, state),
+           moq = COALESCE($13, moq),
+           lead_time_days = COALESCE($14, lead_time_days),
+           shipping_scope = COALESCE($15, shipping_scope),
+           corporate_bulk_available = COALESCE($16, corporate_bulk_available),
+           customization_available = COALESCE($17, customization_available),
+           bulk_capacity_per_month = COALESCE($18, bulk_capacity_per_month),
+           travel_radius_km = COALESCE($19, travel_radius_km),
+           online_only = COALESCE($20, online_only),
+           event_types = COALESCE($21, event_types),
+           group_size_range = COALESCE($22, group_size_range),
+           duration_range = COALESCE($23, duration_range),
+           sample_links = COALESCE($24::jsonb, sample_links),
            updated_at = NOW()
-       WHERE listing_id = $13 AND seller_id = $14`,
+       WHERE listing_id = $25 AND seller_id = $26`,
       [
         data.title ?? null,
         data.description ?? null,
@@ -563,6 +668,18 @@ export function createCatalogueRouter(deps: CatalogueRouterDeps): Router {
         data.fssaiNumber ?? null,
         data.city ?? null,
         data.state ?? null,
+        data.moq !== undefined ? data.moq : null,
+        data.leadTimeDays !== undefined ? data.leadTimeDays : null,
+        data.shippingScope !== undefined ? data.shippingScope : null,
+        data.corporateBulkAvailable !== undefined ? data.corporateBulkAvailable : null,
+        data.customizationAvailable !== undefined ? data.customizationAvailable : null,
+        data.bulkCapacityPerMonth !== undefined ? data.bulkCapacityPerMonth : null,
+        data.travelRadiusKm !== undefined ? data.travelRadiusKm : null,
+        data.onlineOnly !== undefined ? data.onlineOnly : null,
+        data.eventTypes !== undefined ? data.eventTypes : null,
+        data.groupSizeRange !== undefined ? data.groupSizeRange : null,
+        data.durationRange !== undefined ? data.durationRange : null,
+        validatedSamples ? JSON.stringify(validatedSamples) : null,
         id,
         sellerId,
       ],
@@ -590,6 +707,13 @@ export function createCatalogueRouter(deps: CatalogueRouterDeps): Router {
       requestId: req.requestId ?? null,
     });
     await syncListingInSearchIndex(pool, id).catch(() => {});
+    await recordInAppActivityNotification(pool, {
+      userId: sellerId,
+      event: 'LISTING_UPDATED',
+      message: `Listing updated: "${data.title ?? existing.title}".`,
+      link: '/seller/listings',
+      metadata: { listingId: id },
+    });
 
     res.json({ listingId: id, updated: true });
   });
@@ -602,11 +726,12 @@ export function createCatalogueRouter(deps: CatalogueRouterDeps): Router {
     const id = String(req.params.id ?? '');
     const sellerId = req.authUser.userId;
 
-    const lRes = await pool.query<{ status: string }>(
-      'SELECT status FROM listings WHERE listing_id = $1 AND seller_id = $2',
+    const lRes = await pool.query<{ status: string; title: string }>(
+      'SELECT status, title FROM listings WHERE listing_id = $1 AND seller_id = $2',
       [id, sellerId],
     );
     const current = lRes.rows[0]?.status;
+    const listingTitle = lRes.rows[0]?.title ?? 'Listing';
     if (!current || current === 'REMOVED') {
       res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Listing not found.' } });
       return;
@@ -671,6 +796,13 @@ export function createCatalogueRouter(deps: CatalogueRouterDeps): Router {
       requestId: req.requestId ?? null,
     });
     await syncListingInSearchIndex(pool, id).catch(() => {});
+    await recordInAppActivityNotification(pool, {
+      userId: sellerId,
+      event: `LISTING_${target}`,
+      message: `Listing "${listingTitle}" is now ${target === 'ACTIVE' ? 'active' : 'paused'}.`,
+      link: '/seller/listings',
+      metadata: { listingId: id },
+    });
     res.json({ listingId: id, status: target });
   }
 
@@ -684,8 +816,8 @@ export function createCatalogueRouter(deps: CatalogueRouterDeps): Router {
       return;
     }
     const id = String(req.params.id ?? '');
-    const upd = await pool.query<{ status: string }>(
-      "UPDATE listings SET status = 'REMOVED', deleted_at = NOW(), updated_at = NOW() WHERE listing_id = $1 AND seller_id = $2 AND status <> 'REMOVED' RETURNING status",
+    const upd = await pool.query<{ status: string; title: string }>(
+      "UPDATE listings SET status = 'REMOVED', deleted_at = NOW(), updated_at = NOW() WHERE listing_id = $1 AND seller_id = $2 AND status <> 'REMOVED' RETURNING status, title",
       [id, req.authUser.userId],
     );
     if (upd.rows.length === 0) {
@@ -703,6 +835,13 @@ export function createCatalogueRouter(deps: CatalogueRouterDeps): Router {
       requestId: req.requestId ?? null,
     });
     await syncListingInSearchIndex(pool, id).catch(() => {});
+    await recordInAppActivityNotification(pool, {
+      userId: req.authUser.userId,
+      event: 'LISTING_DELETED',
+      message: `Listing removed: "${upd.rows[0]?.title ?? 'Listing'}".`,
+      link: '/seller/listings',
+      metadata: { listingId: id },
+    });
     res.json({ listingId: id, status: 'REMOVED' });
   });
 

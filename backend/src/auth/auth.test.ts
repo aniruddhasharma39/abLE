@@ -41,11 +41,14 @@ describe('Auth unit rules (FR-AUTH-01, FR-AUTH-04)', () => {
     }
   });
 
-  it('signs and verifies 15-min access tokens', () => {
+  it('signs and verifies 24-hour access tokens', () => {
     const secret = 'test-secret-key-123456';
     const token = signAccessToken({ sub: 'u1', role: 'BUYER' }, secret);
-    const decoded = verifyAccessToken(token, secret);
+    const decoded = verifyAccessToken(token, secret) as { sub: string; role: string; iat?: number; exp?: number };
     expect(decoded.sub).toBe('u1');
     expect(decoded.role).toBe('BUYER');
+    if (typeof decoded.iat === 'number' && typeof decoded.exp === 'number') {
+      expect(decoded.exp - decoded.iat).toBe(24 * 60 * 60);
+    }
   });
 });

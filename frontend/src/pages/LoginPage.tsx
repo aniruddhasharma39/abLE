@@ -2,16 +2,16 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { apiFetch } from '../api/client';
+import { useToast } from '../components/ToastContext';
 
 export default function LoginPage() {
   const { t } = useTranslation();
+  const { showToast } = useToast();
   const navigate = useNavigate();
-  const [mode, setMode] = useState<'PASSWORD' | 'MOBILE_OTP' | 'MANAGER'>('PASSWORD');
+  const [mode, setMode] = useState<'PASSWORD' | 'OTP' | 'MANAGER'>('PASSWORD');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [totpCode, setTotpCode] = useState('');
-  const [mfaStep, setMfaStep] = useState(false);
-  const [otpMobile, setOtpMobile] = useState('');
+  const [otpTarget, setOtpTarget] = useState('');
   const [otpCode, setOtpCode] = useState('');
   const [managerMobile, setManagerMobile] = useState('');
   const [managerOtp, setManagerOtp] = useState('');
@@ -52,6 +52,8 @@ export default function LoginPage() {
       window.localStorage.removeItem('divyang_admin_scope');
     }
     setMessage(t('auth.loginSuccess'));
+    showToast(t('auth.loginSuccess'));
+    window.dispatchEvent(new Event('storage'));
     if (res.role === 'SELLER_OTHER' && res.verificationState === 'DRAFT') {
       navigate('/join/seller');
     } else if (res.role === 'SELLER_APPROVED') {
@@ -84,7 +86,7 @@ export default function LoginPage() {
         return;
       }
 
-      if (mode === 'MOBILE_OTP') {
+      if (mode === 'OTP') {
         const res = await apiFetch<{
           accessToken?: string;
           refreshToken?: string;
@@ -92,7 +94,7 @@ export default function LoginPage() {
           verificationState?: string;
         }>('/auth/otp/login', {
           method: 'POST',
-          body: JSON.stringify({ mobile: otpMobile.trim(), otpCode: otpCode.trim() }),
+          body: JSON.stringify({ target: otpTarget.trim(), otpCode: otpCode.trim() }),
         });
         handleAuthSuccess(res);
         return;
@@ -101,24 +103,21 @@ export default function LoginPage() {
       const res = await apiFetch<{
         accessToken?: string;
         refreshToken?: string;
-        mfaRequired?: boolean;
         role?: string;
         verificationState?: string;
+        adminScope?: string | null;
       }>('/auth/login', {
         method: 'POST',
         body: JSON.stringify({
           email,
           password,
-          totpCode: mfaStep ? totpCode : undefined,
         }),
       });
-      if (res.mfaRequired) {
-        setMfaStep(true);
-        return;
-      }
       handleAuthSuccess(res);
     } catch (err) {
-      setMessage(err instanceof Error ? err.message : 'Login failed');
+      const msg = err instanceof Error ? err.message : 'Login failed';
+      setMessage(msg);
+      showToast(msg);
     }
   };
 
@@ -156,20 +155,22 @@ export default function LoginPage() {
             </div>
             <button type="submit">{t('auth.managerLoginSubmit')}</button>
           </>
-        ) : mode === 'MOBILE_OTP' ? (
+        ) : mode === 'OTP' ? (
           <>
             <div className="field">
-              <label htmlFor="otp-login-mobile">{t('onboarding.mobile')}</label>
+              <label htmlFor="otp-login-target">{t('auth.otpTargetLabel')}</label>
               <input
-                id="otp-login-mobile"
-                type="tel"
-                value={otpMobile}
-                onChange={(e) => setOtpMobile(e.target.value)}
+                id="otp-login-target"
+                type="text"
+                autoComplete="username"
+                placeholder="name@example.com or 9876543210"
+                value={otpTarget}
+                onChange={(e) => setOtpTarget(e.target.value)}
                 required
               />
             </div>
             <div className="field">
-              <button type="button" onClick={() => handleRequestOtp(otpMobile, 'LOGIN')}>
+              <button type="button" onClick={() => handleRequestOtp(otpTarget, 'LOGIN')}>
                 {t('onboarding.requestOtp')}
               </button>
             </div>
@@ -187,60 +188,41 @@ export default function LoginPage() {
           </>
         ) : (
           <>
-            {!mfaStep ? (
-              <>
-                <div className="field">
-                  <label htmlFor="login-email">{t('auth.email')}</label>
-                  <input
-                    id="login-email"
-                    type="email"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    required
-                  />
-                </div>
-                <div className="field">
-                  <label htmlFor="login-password">{t('auth.password')}</label>
-                  <input
-                    id="login-password"
-                    type="password"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    required
-                  />
-                </div>
-              </>
-            ) : (
-              <div className="field">
-                <p>{t('auth.totpPrompt')}</p>
-                <label htmlFor="login-totp">{t('auth.totpCode')}</label>
-                <input
-                  id="login-totp"
-                  type="text"
-                  inputMode="numeric"
-                  value={totpCode}
-                  onChange={(e) => setTotpCode(e.target.value)}
-                  required
-                  autoFocus
-                />
-              </div>
-            )}
+            <div className="field">
+              <label htmlFor="login-email">{t('auth.email')}</label>
+              <input
+                id="login-email"
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                required
+              />
+            </div>
+            <div className="field">
+              <label htmlFor="login-password">{t('auth.password')}</label>
+              <input
+                id="login-password"
+                type="password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                required
+              />
+            </div>
             <button type="submit">{t('auth.submitLogin')}</button>
           </>
         )}
         <div style={{ marginTop: '12px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
-          {!mfaStep && mode === 'PASSWORD' && (
+          {mode === 'PASSWORD' && (
             <div>
               <Link to="/forgot-password">{t('auth.forgotPassword')}</Link>
             </div>
           )}
           <hr className="form-divider" />
-          {mode !== 'MOBILE_OTP' && (
+          {mode !== 'OTP' && (
             <button
               type="button"
               onClick={() => {
-                setMode('MOBILE_OTP');
-                setMfaStep(false);
+                setMode('OTP');
                 setMessage('');
               }}
             >
@@ -252,7 +234,6 @@ export default function LoginPage() {
               type="button"
               onClick={() => {
                 setMode('MANAGER');
-                setMfaStep(false);
                 setMessage('');
               }}
             >
@@ -264,7 +245,6 @@ export default function LoginPage() {
               type="button"
               onClick={() => {
                 setMode('PASSWORD');
-                setMfaStep(false);
                 setMessage('');
               }}
             >

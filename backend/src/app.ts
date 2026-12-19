@@ -8,7 +8,12 @@ import { requestIdMiddleware } from './middleware/requestId.js';
 import { errorHandler } from './middleware/errorHandler.js';
 import { createAuthMiddleware } from './middleware/auth.js';
 import { createAccessibleCaptchaProvider } from './auth/captcha.js';
-import { createDevNotificationProvider } from './notifications/provider.js';
+import {
+  createBrevoNotificationProvider,
+  createDevNotificationProvider,
+  type BrevoProviderConfig,
+  type NotificationProvider,
+} from './notifications/provider.js';
 import { createAuthRouter } from './routes/auth.js';
 import { createUdidRouter } from './routes/udid.js';
 import { createProfileRouter } from './routes/profile.js';
@@ -23,6 +28,8 @@ export interface AppDeps {
   corsOrigin?: string;
   jwtSecret?: string;
   nodeEnv?: string;
+  brevo?: BrevoProviderConfig;
+  notificationProvider?: NotificationProvider;
 }
 
 export function createApp(deps: AppDeps) {
@@ -53,7 +60,7 @@ export function createApp(deps: AppDeps) {
       credentials: true,
     }),
   );
-  app.use(express.json({ limit: '10mb' }));
+  app.use(express.json({ limit: '16mb' }));
   app.use(requestIdMiddleware);
   app.use(createAuthMiddleware(deps.pool, jwtSecret));
 
@@ -67,7 +74,11 @@ export function createApp(deps: AppDeps) {
     res.status(httpStatus).json({ status, db, storage });
   });
 
-  const notifications = createDevNotificationProvider();
+  const notifications =
+    deps.notificationProvider ??
+    (nodeEnv !== 'test' && deps.brevo?.apiKey && deps.brevo?.senderEmail
+      ? createBrevoNotificationProvider(deps.brevo)
+      : createDevNotificationProvider());
   app.use(
     '/api',
     createAuthRouter({

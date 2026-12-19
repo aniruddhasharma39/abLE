@@ -39,7 +39,7 @@ export default function JoinBuyerPage() {
   }, []);
 
   const handleRequestOtp = async () => {
-    const target = mobile.trim() || email.trim();
+    const target = email.trim() || mobile.trim();
     if (!target) {
       setErrors({ contact: 'Provide either an email or mobile number before requesting OTP.' });
       setTimeout(() => errorSummaryRef.current?.focus(), 0);

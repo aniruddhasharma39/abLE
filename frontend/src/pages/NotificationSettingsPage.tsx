@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { apiFetch } from '../api/client';
+import { useToast } from '../components/ToastContext';
 
 interface PrefItem {
   event: string;
@@ -12,6 +13,7 @@ interface PrefItem {
 
 export default function NotificationSettingsPage() {
   const { t } = useTranslation();
+  const { showToast } = useToast();
   const [prefs, setPrefs] = useState<PrefItem[]>([]);
   const [message, setMessage] = useState('');
   const token = typeof window !== 'undefined' ? window.localStorage.getItem('divyang_token') : null;
@@ -33,12 +35,20 @@ export default function NotificationSettingsPage() {
 
   const handleSave = async () => {
     if (!token) return;
-    await apiFetch('/settings/notifications', {
-      method: 'PUT',
-      headers: { Authorization: `Bearer ${token}` },
-      body: JSON.stringify({ preferences: prefs }),
-    });
-    setMessage('Notification preferences saved.');
+    try {
+      await apiFetch('/settings/notifications', {
+        method: 'PUT',
+        headers: { Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ preferences: prefs }),
+      });
+      const msg = 'Notification preferences saved.';
+      setMessage(msg);
+      showToast(msg);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Failed to save preferences';
+      setMessage(msg);
+      showToast(msg);
+    }
   };
 
   return (

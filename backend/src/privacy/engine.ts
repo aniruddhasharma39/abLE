@@ -119,6 +119,7 @@ export interface PublicListingDto {
   state: string;
   images: Array<{ mediaId: string; url: string; altText: string }>;
   isLimitedCard: boolean;
+  viewerRole?: ViewerRole;
   loginPromptRequired?: boolean;
   description?: string;
   tags?: string[];
@@ -189,6 +190,7 @@ export function toPublicListingDto(row: RawListingRow, viewer: ViewerRole): Publ
     state: row.state,
     images: isGuest ? row.images.slice(0, 1) : row.images,
     isLimitedCard: isGuest,
+    viewerRole: viewer,
     disclaimer: NON_TRANSACTIONAL_DISCLAIMER,
   };
 

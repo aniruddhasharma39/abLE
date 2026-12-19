@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { apiFetch } from '../api/client';
+import { useToast } from '../components/ToastContext';
 
 interface AdminUserRow {
   userId: string;
@@ -43,6 +44,7 @@ interface UserHistoryResponse {
 
 export default function AdminUsersPage() {
   const { t } = useTranslation();
+  const { showToast } = useToast();
   const [users, setUsers] = useState<AdminUserRow[]>([]);
   const [roleFilter, setRoleFilter] = useState('ALL');
   const [statusFilter, setStatusFilter] = useState('ALL');
@@ -111,12 +113,16 @@ export default function AdminUsersPage() {
           }),
         },
       );
-      setFeedback(`Processed ${res.processedCount} user(s) with action ${res.action}.`);
+      const msg = `Processed ${res.processedCount} user(s) with action ${res.action}.`;
+      setFeedback(msg);
+      showToast(msg);
       setSelectedIds({});
       setBulkConfirmed(false);
       await loadUsers();
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Bulk action failed');
+      const msg = err instanceof Error ? err.message : 'Bulk action failed';
+      setErrorMsg(msg);
+      showToast(msg);
     }
   };
 
@@ -147,10 +153,14 @@ export default function AdminUsersPage() {
         headers: { Authorization: `Bearer ${token}` },
         body: JSON.stringify({ action, reason }),
       });
-      setFeedback(`Updated user ${userId} (${action}).`);
+      const msg = `Updated user ${userId} (${action}).`;
+      setFeedback(msg);
+      showToast(msg);
       await loadUsers();
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Failed to update user status');
+      const msg = err instanceof Error ? err.message : 'Failed to update user status';
+      setErrorMsg(msg);
+      showToast(msg);
     }
   };
 

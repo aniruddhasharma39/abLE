@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { apiFetch } from '../api/client';
+import { apiFetch, notifyActivityUpdated } from '../api/client';
+import { AuthImage } from '../components/AuthImage';
+import { useToast } from '../components/ToastContext';
 
 interface MediaItem {
   mediaId: string;
@@ -53,7 +55,9 @@ interface ProfileResponse {
 
 export default function SellerProfileEditorPage() {
   const { t } = useTranslation();
+  const { showToast } = useToast();
   const errorSummaryRef = useRef<HTMLDivElement>(null);
+  const mediaInputRef = useRef<HTMLInputElement>(null);
   const [loading, setLoading] = useState(true);
   const [displayName, setDisplayName] = useState('');
   const [verificationState, setVerificationState] = useState('DRAFT');
@@ -76,6 +80,9 @@ export default function SellerProfileEditorPage() {
   const [altDrafts, setAltDrafts] = useState<Record<string, string>>({});
   const [uploadKind, setUploadKind] = useState<'COVER' | 'PHOTO' | 'GALLERY'>('GALLERY');
   const [uploadAlt, setUploadAlt] = useState('');
+  const [pendingUploadFile, setPendingUploadFile] = useState<File | null>(null);
+  const [uploadingMedia, setUploadingMedia] = useState(false);
+  const [mediaFeedback, setMediaFeedback] = useState('');
 
   const [embeds, setEmbeds] = useState<EmbedItem[]>([]);
   const [embedUrl, setEmbedUrl] = useState('');
@@ -163,9 +170,15 @@ export default function SellerProfileEditorPage() {
       );
       if (res.pendingModeration) {
         setPendingModeration(true);
-        setStatusMsg(res.message ?? t('profile.moderationNotice'));
+        const msg = res.message ?? t('profile.moderationNotice');
+        setStatusMsg(msg);
+        if (!isAutosave) showToast(msg);
       } else {
-        setStatusMsg(isAutosave ? t('profile.autosaved') : t('profile.autosaved'));
+        setStatusMsg(t('profile.autosaved'));
+        if (!isAutosave) {
+          showToast(t('profile.autosaved'));
+          notifyActivityUpdated();
+        }
       }
     },
     [
@@ -184,6 +197,7 @@ export default function SellerProfileEditorPage() {
       contactWhatsapp,
       managerDisclosedPublicly,
       t,
+      showToast,
     ],
   );
 
@@ -202,7 +216,9 @@ export default function SellerProfileEditorPage() {
     try {
       await saveProfilePayload(false);
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Save failed');
+      const msg = err instanceof Error ? err.message : 'Save failed';
+      setErrorMsg(msg);
+      showToast(msg);
       setTimeout(() => errorSummaryRef.current?.focus(), 0);
     }
   };
@@ -217,22 +233,33 @@ export default function SellerProfileEditorPage() {
         body: JSON.stringify({ slug }),
       });
       setSlug(res.slug);
-      setStatusMsg(t('profile.autosaved'));
+      setStatusMsg(t('profile.slugSaved'));
+      showToast(t('profile.slugSaved'));
+      notifyActivityUpdated();
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Slug update failed');
+      const msg = err instanceof Error ? err.message : 'Slug update failed';
+      setErrorMsg(msg);
+      showToast(msg);
       setTimeout(() => errorSummaryRef.current?.focus(), 0);
     }
   };
 
-  const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file || !token) return;
-    setErrorMsg('');
-    const reader = new FileReader();
-    reader.onload = async () => {
+  const uploadMediaFile = useCallback(
+    async (file: File) => {
+      if (!token) return;
+      setErrorMsg('');
+      setMediaFeedback('');
+      setUploadingMedia(true);
       try {
-        const dataUrl = String(reader.result ?? '');
-        const base64 = dataUrl.includes(',') ? dataUrl.split(',')[1]! : dataUrl;
+        const base64 = await new Promise<string>((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => {
+            const dataUrl = String(reader.result ?? '');
+            resolve(dataUrl.includes(',') ? dataUrl.split(',')[1]! : dataUrl);
+          };
+          reader.onerror = () => reject(new Error('Could not read file.'));
+          reader.readAsDataURL(file);
+        });
         const created = await apiFetch<MediaItem>('/seller/media/images', {
           method: 'POST',
           headers: { Authorization: `Bearer ${token}` },
@@ -243,16 +270,38 @@ export default function SellerProfileEditorPage() {
             fileBase64: base64,
           }),
         });
-        setMedia((prev) => [...prev, created]);
+        setMedia((prev) => {
+          if (uploadKind === 'COVER' || uploadKind === 'PHOTO') {
+            return [...prev.filter((m) => m.kind !== uploadKind), created];
+          }
+          return [...prev, created];
+        });
         setAltDrafts((prev) => ({ ...prev, [created.mediaId]: created.altText }));
         setUploadAlt('');
-        e.target.value = '';
+        setPendingUploadFile(null);
+        if (mediaInputRef.current) mediaInputRef.current.value = '';
+        setMediaFeedback(t('profile.imageSaved'));
+        setStatusMsg(t('profile.imageSaved'));
+        showToast(t('profile.imageSaved'));
+        notifyActivityUpdated();
       } catch (err) {
-        setErrorMsg(err instanceof Error ? err.message : 'Image upload failed');
+        const msg = err instanceof Error ? err.message : 'Image upload failed';
+        setErrorMsg(msg);
+        setMediaFeedback(msg);
+        showToast(msg);
         setTimeout(() => errorSummaryRef.current?.focus(), 0);
+      } finally {
+        setUploadingMedia(false);
       }
-    };
-    reader.readAsDataURL(file);
+    },
+    [token, uploadKind, uploadAlt, t, showToast],
+  );
+
+  const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file || !token) return;
+    setPendingUploadFile(file);
+    void uploadMediaFile(file);
   };
 
   const handleSaveAlt = async (mediaId: string) => {
@@ -266,9 +315,12 @@ export default function SellerProfileEditorPage() {
         body: JSON.stringify({ altText }),
       });
       setMedia((prev) => prev.map((m) => (m.mediaId === mediaId ? { ...m, altText } : m)));
-      setStatusMsg(t('profile.autosaved'));
+      setStatusMsg(t('profile.altSaved'));
+      showToast(t('profile.altSaved'));
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Failed to update alt text');
+      const msg = err instanceof Error ? err.message : 'Failed to update alt text';
+      setErrorMsg(msg);
+      showToast(msg);
       setTimeout(() => errorSummaryRef.current?.focus(), 0);
     }
   };
@@ -302,11 +354,20 @@ export default function SellerProfileEditorPage() {
 
   const handleDeleteMedia = async (mediaId: string) => {
     if (!token) return;
-    await apiFetch(`/seller/media/images/${mediaId}`, {
-      method: 'DELETE',
-      headers: { Authorization: `Bearer ${token}` },
-    });
-    setMedia((prev) => prev.filter((m) => m.mediaId !== mediaId));
+    try {
+      await apiFetch(`/seller/media/images/${mediaId}`, {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      setMedia((prev) => prev.filter((m) => m.mediaId !== mediaId));
+      setStatusMsg(t('profile.mediaRemoved'));
+      showToast(t('profile.mediaRemoved'));
+      notifyActivityUpdated();
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Failed to remove media';
+      setErrorMsg(msg);
+      showToast(msg);
+    }
   };
 
   const handleAddEmbed = async () => {
@@ -328,20 +389,58 @@ export default function SellerProfileEditorPage() {
       setEmbedTitle('');
       setEmbedTranscript('');
       setEmbedDescription('');
-      if (created.warning) setStatusMsg(created.warning);
+      const msg = created.warning ?? t('profile.embedAdded');
+      setStatusMsg(msg);
+      showToast(msg);
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Failed to add media link');
+      const msg = err instanceof Error ? err.message : 'Failed to add media link';
+      setErrorMsg(msg);
+      showToast(msg);
       setTimeout(() => errorSummaryRef.current?.focus(), 0);
     }
   };
 
   const handleDeleteEmbed = async (embedId: string) => {
     if (!token) return;
-    await apiFetch(`/seller/media/embeds/${embedId}`, {
-      method: 'DELETE',
-      headers: { Authorization: `Bearer ${token}` },
-    });
-    setEmbeds((prev) => prev.filter((e) => e.embedId !== embedId));
+    try {
+      await apiFetch(`/seller/media/embeds/${embedId}`, {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      setEmbeds((prev) => prev.filter((e) => e.embedId !== embedId));
+      setStatusMsg(t('profile.embedRemoved'));
+      showToast(t('profile.embedRemoved'));
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Failed to remove link';
+      setErrorMsg(msg);
+      showToast(msg);
+    }
+  };
+
+  const handleSaveAll = async () => {
+    if (!token) return;
+    setErrorMsg('');
+    try {
+      if (pendingUploadFile) {
+        await uploadMediaFile(pendingUploadFile);
+      }
+      for (const m of media) {
+        const draft = (altDrafts[m.mediaId] ?? '').trim();
+        if (draft && draft !== m.altText) {
+          await apiFetch(`/seller/media/images/${m.mediaId}`, {
+            method: 'PATCH',
+            headers: { Authorization: `Bearer ${token}` },
+            body: JSON.stringify({ altText: draft }),
+          });
+        }
+      }
+      await saveProfilePayload(false);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Save failed';
+      setErrorMsg(msg);
+      showToast(msg);
+      setTimeout(() => errorSummaryRef.current?.focus(), 0);
+    }
   };
 
   const handlePublish = async () => {
@@ -355,9 +454,13 @@ export default function SellerProfileEditorPage() {
       });
       setSlug(res.slug);
       setPublishedAt(new Date().toISOString());
-      setStatusMsg(t('profile.autosaved'));
+      setStatusMsg(t('profile.publishedSuccess'));
+      showToast(t('profile.publishedSuccess'));
+      notifyActivityUpdated();
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Publish failed');
+      const msg = err instanceof Error ? err.message : 'Publish failed';
+      setErrorMsg(msg);
+      showToast(msg);
       setTimeout(() => errorSummaryRef.current?.focus(), 0);
     }
   };
@@ -480,7 +583,7 @@ export default function SellerProfileEditorPage() {
           <label htmlFor="prof-managed-public">{t('profile.managedDisclosure')}</label>
         </div>
 
-        <button type="submit">{t('profile.saveProfile')}</button>
+        <button type="submit" className="btn">{t('profile.saveProfile')}</button>
       </form>
 
       <div className="form-card" style={{ marginTop: '20px' }}>
@@ -490,7 +593,7 @@ export default function SellerProfileEditorPage() {
           <label htmlFor="prof-slug">{t('profile.slugLabel')}</label>
           <input id="prof-slug" type="text" value={slug} onChange={(e) => setSlug(e.target.value)} />
         </div>
-        <button type="button" onClick={handleSaveSlug}>
+        <button type="button" className="btn sec" onClick={handleSaveSlug}>
           {t('profile.saveSlug')}
         </button>
       </div>
@@ -511,13 +614,38 @@ export default function SellerProfileEditorPage() {
         </div>
         <div className="field">
           <label htmlFor="media-file">{t('profile.chooseImage')}</label>
-          <input id="media-file" type="file" accept="image/jpeg,image/png,image/webp" onChange={handleImageUpload} />
+          <input
+            ref={mediaInputRef}
+            id="media-file"
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            onChange={handleImageUpload}
+            disabled={uploadingMedia}
+          />
         </div>
+        <button
+          type="button"
+          className="btn"
+          disabled={uploadingMedia}
+          onClick={() => {
+            if (pendingUploadFile) {
+              void uploadMediaFile(pendingUploadFile);
+            } else {
+              setMediaFeedback(t('profile.chooseFileFirst'));
+              showToast(t('profile.chooseFileFirst'));
+            }
+          }}
+        >
+          {uploadingMedia ? t('profile.uploadingImage') : t('profile.uploadImageButton')}
+        </button>
+        {mediaFeedback && (
+          <p className="m" style={{ marginTop: '6px' }}>{mediaFeedback}</p>
+        )}
 
         {otherMedia.map((m) => (
           <div key={m.mediaId} className="card" style={{ marginTop: '12px' }}>
             <p><strong>{m.kind}</strong></p>
-            <img src={m.url} alt={m.altText || m.suggestedAltText} className="portfolio-thumb" />
+            <AuthImage src={m.url} alt={m.altText || m.suggestedAltText} className="portfolio-thumb" />
             <div className="field">
               <label htmlFor={`alt-${m.mediaId}`}>{t('profile.altTextLabel')}</label>
               <input
@@ -531,14 +659,15 @@ export default function SellerProfileEditorPage() {
             <div className="nav-links">
               <button
                 type="button"
+                className="btn sec"
                 onClick={() => setAltDrafts((prev) => ({ ...prev, [m.mediaId]: m.suggestedAltText }))}
               >
                 {t('profile.useSuggestion')}
               </button>
-              <button type="button" onClick={() => handleSaveAlt(m.mediaId)}>
+              <button type="button" className="btn sec" onClick={() => handleSaveAlt(m.mediaId)}>
                 {t('profile.saveAltText')}
               </button>
-              <button type="button" onClick={() => handleDeleteMedia(m.mediaId)}>
+              <button type="button" className="btn sec" onClick={() => handleDeleteMedia(m.mediaId)}>
                 {t('profile.removeItem')}
               </button>
             </div>
@@ -547,7 +676,7 @@ export default function SellerProfileEditorPage() {
 
         {galleryItems.map((m, idx) => (
           <div key={m.mediaId} className="card" style={{ marginTop: '12px' }}>
-            <img src={m.url} alt={m.altText || m.suggestedAltText} className="portfolio-thumb" />
+            <AuthImage src={m.url} alt={m.altText || m.suggestedAltText} className="portfolio-thumb" />
             <div className="field">
               <label htmlFor={`alt-${m.mediaId}`}>{t('profile.altTextLabel')}</label>
               <input
@@ -616,8 +745,11 @@ export default function SellerProfileEditorPage() {
         ))}
       </div>
 
-      <div style={{ marginTop: '20px' }}>
-        <button type="button" onClick={handlePublish}>
+      <div className="form-actions-row" style={{ maxWidth: '560px', margin: '20px auto 0' }}>
+        <button type="button" className="btn sec" onClick={handleSaveAll}>
+          {t('profile.saveAllButton')}
+        </button>
+        <button type="button" className="btn" onClick={handlePublish}>
           {t('profile.publishButton')}
         </button>
       </div>

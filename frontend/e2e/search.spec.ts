@@ -25,4 +25,20 @@ test.describe('Phase 5 Search & Discovery Accessibility (FR-SRCH-01..08, NFR-ACC
     await expect(page.locator('#srch-city')).toHaveValue('Jaipur');
     await expect(page.locator('#srch-type')).toHaveValue('PRODUCT');
   });
+
+  test('filter and sort panel starts collapsed and expands/collapses on toggle', async ({ page }) => {
+    await page.goto('/search');
+    const toggleBtn = page.getByRole('button', { name: /Filters & Sort/i });
+    await expect(toggleBtn).toHaveAttribute('aria-expanded', 'false');
+    await expect(page.locator('#search-filters-panel')).toHaveCount(0);
+
+    await toggleBtn.click();
+    await expect(toggleBtn).toHaveAttribute('aria-expanded', 'true');
+    await expect(page.locator('#search-filters-panel')).toBeVisible();
+    await expect(page.locator('#srch-sort')).toBeVisible();
+
+    await page.getByRole('button', { name: /Collapse/i }).click();
+    await expect(toggleBtn).toHaveAttribute('aria-expanded', 'false');
+    await expect(page.locator('#search-filters-panel')).toHaveCount(0);
+  });
 });

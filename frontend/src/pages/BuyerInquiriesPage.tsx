@@ -2,7 +2,9 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { apiFetch } from '../api/client';
+import { AuthImage } from '../components/AuthImage';
 import { InquiryForm } from '../components/InquiryForm';
+import { useToast } from '../components/ToastContext';
 
 interface BuyerInquiryItem {
   inquiryId: string;
@@ -11,6 +13,8 @@ interface BuyerInquiryItem {
   sellerSlug: string | null;
   listingId: string | null;
   listingTitle: string | null;
+  listingType?: string | null;
+  listingImage?: { url: string; altText: string } | null;
   needType: string;
   message: string;
   state: string;
@@ -21,6 +25,7 @@ interface BuyerInquiryItem {
 
 export default function BuyerInquiriesPage() {
   const { t } = useTranslation();
+  const { showToast } = useToast();
   const [inquiries, setInquiries] = useState<BuyerInquiryItem[]>([]);
   const [resubmitTarget, setResubmitTarget] = useState<BuyerInquiryItem | null>(null);
   const token = typeof window !== 'undefined' ? window.localStorage.getItem('divyang_token') : null;
@@ -34,8 +39,10 @@ export default function BuyerInquiriesPage() {
   }, [token]);
 
   useEffect(() => {
-    void load().catch(() => {});
-  }, [load]);
+    void load().catch((err) => {
+      showToast(err instanceof Error ? err.message : 'Failed to load inquiries');
+    });
+  }, [load, showToast]);
 
   const expiryText = (expiresAt: string, state: string) => {
     if (state !== 'SUBMITTED') return state;
@@ -58,34 +65,58 @@ export default function BuyerInquiriesPage() {
           }}
         />
       )}
-      <div className="card-grid" style={{ marginTop: '16px' }}>
-        {inquiries.map((inq) => (
-          <article key={inq.inquiryId} className="card">
-            <h2>{inq.listingTitle ?? inq.sellerName}</h2>
-            <p>
-              <strong>{inq.state}</strong> · {expiryText(inq.expiresAt, inq.state)}
-            </p>
-            <p>{inq.message}</p>
-            {inq.sellerSlug && (
-              <p>
-                <Link to={`/s/${inq.sellerSlug}`}>{inq.sellerName}</Link>
-              </p>
-            )}
-            {inq.revealedContact && (
-              <div className="status-banner" role="status">
-                {inq.revealedContact.phone && <p>{t('inquiries.channelPhone')}: {inq.revealedContact.phone}</p>}
-                {inq.revealedContact.email && <p>{t('inquiries.channelEmail')}: {inq.revealedContact.email}</p>}
-                {inq.revealedContact.whatsapp && <p>{t('inquiries.channelWhatsapp')}: {inq.revealedContact.whatsapp}</p>}
+      {inquiries.length === 0 ? (
+        <div className="card" style={{ marginTop: '16px' }}>
+          <p className="muted">{t('inquiries.emptyBuyer')}</p>
+          <Link className="btn sec" to="/search">{t('nav.discover')}</Link>
+        </div>
+      ) : (
+        <div className="card-grid" style={{ marginTop: '16px' }}>
+          {inquiries.map((inq) => (
+            <article key={inq.inquiryId} className="card inq-card">
+              <div className="inq-card-head">
+                {inq.listingImage && (
+                  <AuthImage
+                    src={inq.listingImage.url}
+                    alt={inq.listingImage.altText || inq.listingTitle || inq.sellerName}
+                    className="inq-thumb"
+                  />
+                )}
+                <div className="inq-card-head-meta">
+                  <h2>
+                    {inq.listingId ? (
+                      <Link to={`/l/${inq.listingId}`}>{inq.listingTitle ?? inq.sellerName}</Link>
+                    ) : (
+                      inq.listingTitle ?? inq.sellerName
+                    )}
+                  </h2>
+                  <p className="muted">
+                    <strong>{inq.state}</strong> · {expiryText(inq.expiresAt, inq.state)}
+                  </p>
+                </div>
               </div>
-            )}
-            {inq.canResubmit && (
-              <button type="button" onClick={() => setResubmitTarget(inq)}>
-                {t('inquiries.resubmitBtn')}
-              </button>
-            )}
-          </article>
-        ))}
-      </div>
+              <p>{inq.message}</p>
+              {inq.sellerSlug && (
+                <p>
+                  {t('catalogue.sellerBy')} <Link to={`/s/${inq.sellerSlug}`}>{inq.sellerName}</Link>
+                </p>
+              )}
+              {inq.revealedContact && (
+                <div className="status-banner" role="status">
+                  {inq.revealedContact.phone && <p>{t('inquiries.channelPhone')}: {inq.revealedContact.phone}</p>}
+                  {inq.revealedContact.email && <p>{t('inquiries.channelEmail')}: {inq.revealedContact.email}</p>}
+                  {inq.revealedContact.whatsapp && <p>{t('inquiries.channelWhatsapp')}: {inq.revealedContact.whatsapp}</p>}
+                </div>
+              )}
+              {inq.canResubmit && (
+                <button type="button" className="btn sec" onClick={() => setResubmitTarget(inq)}>
+                  {t('inquiries.resubmitBtn')}
+                </button>
+              )}
+            </article>
+          ))}
+        </div>
+      )}
     </section>
   );
 }
