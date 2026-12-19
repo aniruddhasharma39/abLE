@@ -122,7 +122,7 @@
     "draftSaved": "Draft saved automatically.",
     "requestOtp": "Request OTP",
     "otpLabel": "OTP Code (from SMS/Email)",
-    "otpSentHint": "Check your email inbox (or /dev/outbox in dev) for your OTP.",
+    "otpSentHint": "Check your email inbox for your OTP.",
     "contactRequired": "Provide either an email or mobile number.",
     "stepProgress": "Step {{step}} of 3",
     "statusLabel": "Status",

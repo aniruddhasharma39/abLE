@@ -122,7 +122,7 @@
     "draftSaved": "ड्राफ्ट स्वचालित रूप से सहेजा गया।",
     "requestOtp": "OTP का अनुरोध करें",
     "otpLabel": "OTP कोड (SMS/ईमेल से)",
-    "otpSentHint": "अपना OTP देखने के लिए अपना ईमेल इनबॉक्स (या देव मोड में /dev/outbox) जांचें।",
+    "otpSentHint": "अपना OTP देखने के लिए अपना ईमेल इनबॉक्स जांचें।",
     "contactRequired": "ईमेल या मोबाइल नंबर में से कोई एक दर्ज करें।",
     "stepProgress": "चरण {{step}} / 3",
     "statusLabel": "स्थिति",
