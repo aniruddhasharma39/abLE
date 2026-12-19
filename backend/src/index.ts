@@ -1,14 +1,15 @@
 import 'dotenv/config';
 import { loadEnv } from './config/env.js';
 import { createPool } from './db/pool.js';
-import { createCloudinaryStorageAdapter, createSupabaseStorageAdapter } from './storage/adapter.js';
+import { createCloudinaryStorageAdapter } from './storage/adapter.js';
 import { createApp } from './app.js';
 
 const env = loadEnv();
+if (!env.CLOUDINARY_URL) {
+  throw new Error('CLOUDINARY_URL is required for media storage');
+}
 const pool = createPool(env.DATABASE_URL);
-const storage = env.CLOUDINARY_URL
-  ? createCloudinaryStorageAdapter(env.CLOUDINARY_URL)
-  : createSupabaseStorageAdapter(env.SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY);
+const storage = createCloudinaryStorageAdapter(env.CLOUDINARY_URL);
 const app = createApp({
   pool,
   storage,
