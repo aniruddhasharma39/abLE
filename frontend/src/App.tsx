@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useRef, useState } from 'react';
+import { Component, Suspense, lazy, useEffect, useRef, useState, type ComponentType, type ErrorInfo, type ReactNode } from 'react';
 import { BrowserRouter, Link, NavLink, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
@@ -11,8 +11,66 @@ import {
 } from './api/client';
 import { AuthImage } from './components/AuthImage';
 import { Disclaimer } from './components/Disclaimer';
+import { UserAvatarIcon } from './components/Icons';
 import { RequireCapability } from './components/RequireCapability';
 import { ToastProvider, useToast } from './components/ToastContext';
+import LoginPage from './pages/LoginPage';
+
+function lazyWithRetry<T extends ComponentType<any>>(factory: () => Promise<{ default: T }>) {
+  return lazy(async () => {
+    try {
+      const mod = await factory();
+      if (typeof window !== 'undefined') {
+        window.sessionStorage.removeItem('prism_chunk_reload');
+      }
+      return mod;
+    } catch (err) {
+      if (typeof window !== 'undefined') {
+        const retried = window.sessionStorage.getItem('prism_chunk_reload');
+        if (!retried) {
+          window.sessionStorage.setItem('prism_chunk_reload', '1');
+          window.location.reload();
+          return new Promise<{ default: T }>(() => {});
+        }
+      }
+      throw err;
+    }
+  });
+}
+
+class RouteErrorBoundary extends Component<{ children: ReactNode }, { hasError: boolean; message: string }> {
+  state = { hasError: false, message: '' };
+
+  static getDerivedStateFromError(error: Error) {
+    return { hasError: true, message: error.message || 'Failed to render page' };
+  }
+
+  componentDidCatch(_error: Error, _info: ErrorInfo) {
+    // Handled gracefully by fallback UI
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <section className="card" role="alert">
+          <h1>Unable to load this page</h1>
+          <p className="muted">
+            A new version of Prism may have been deployed. Please reload the page to continue.
+          </p>
+          <button
+            type="button"
+            className="btn pri"
+            style={{ alignSelf: 'flex-start' }}
+            onClick={() => window.location.reload()}
+          >
+            Reload Page
+          </button>
+        </section>
+      );
+    }
+    return this.props.children;
+  }
+}
 
 interface AuthSession {
   isLoggedIn: boolean;
@@ -59,10 +117,9 @@ interface StripListing {
   firstImage: { url: string; altText: string } | null;
 }
 
-const HomePage = lazy(async () => ({
-  default: function HomePage() {
-    const { t, i18n } = useTranslation();
-    const [items, setItems] = useState<StripListing[]>([]);
+function HomePage() {
+  const { t, i18n } = useTranslation();
+  const [items, setItems] = useState<StripListing[]>([]);
 
     useEffect(() => {
       void apiFetch<{ items: StripListing[] }>('/search?page=1')
@@ -70,42 +127,18 @@ const HomePage = lazy(async () => ({
         .catch(() => {});
     }, []);
 
-    const updateGlow = (el: HTMLElement, clientX: number, clientY: number) => {
-      const r = el.getBoundingClientRect();
-      el.style.setProperty('--x', `${((clientX - r.left) / r.width) * 100}%`);
-      el.style.setProperty('--y', `${((clientY - r.top) / r.height) * 100}%`);
-    };
-
     const stripItems = items.slice(0, 10);
 
     return (
       <section aria-labelledby="home-heading">
-        <div
-          className="hero"
-          onPointerMove={(e) => updateGlow(e.currentTarget, e.clientX, e.clientY)}
-          onPointerDown={(e) => updateGlow(e.currentTarget, e.clientX, e.clientY)}
-          onTouchMove={(e) => {
-            const touch = e.touches[0];
-            if (touch) updateGlow(e.currentTarget, touch.clientX, touch.clientY);
-          }}
-        >
-          <h1 id="home-heading">
-            {t('home.prismHeroTitlePre')}
-            <span className="sp">{t('home.prismHeroTitleGlow')}</span>
-            {t('home.prismHeroTitlePost')}
+        <div className="home-brand-intro">
+          <h1 id="home-heading" className="home-brand-h1">
+            {t('home.brandHeading')}
           </h1>
-          <p className="m">{t('home.prismSubtitle')}</p>
-          <div className="row">
-            <Link to="/search" className="btn">
-              {t('nav.discover')}
-            </Link>
-            <Link to="/join" className="btn o">
-              {t('nav.join')}
-            </Link>
-          </div>
+          <p className="home-tagline-cursive">{t('app.tagline')}</p>
         </div>
 
-        <h2 id="this-week-heading" style={{ marginTop: '36px', marginBottom: '12px' }}>{t('home.thisWeek')}</h2>
+        <h2 id="this-week-heading" style={{ marginTop: '14px', marginBottom: '12px' }}>{t('home.thisWeek')}</h2>
         <div className="strip" role="region" aria-labelledby="this-week-heading" tabIndex={0}>
           {stripItems.map((item, idx) => (
             <Link
@@ -215,8 +248,7 @@ const HomePage = lazy(async () => ({
         </div>
       </section>
     );
-  },
-}));
+}
 
 const JoinHubPage = lazy(async () => ({
   default: function JoinHubPage() {
@@ -226,7 +258,7 @@ const JoinHubPage = lazy(async () => ({
       <section aria-labelledby="join-hub-heading">
         <div className="form-card">
           <h1 id="join-hub-heading" style={{ fontSize: '2rem' }}>
-            {t('nav.join')} abLE
+            {t('nav.join')} Prism
           </h1>
           <div
             style={{
@@ -282,28 +314,28 @@ const JoinHubPage = lazy(async () => ({
   },
 }));
 
-const JoinBuyerPage = lazy(() => import('./pages/JoinBuyerPage'));
-const JoinSellerPage = lazy(() => import('./pages/JoinSellerPage'));
-const LoginPage = lazy(() => import('./pages/LoginPage'));
-const ForgotPasswordPage = lazy(() => import('./pages/ForgotPasswordPage'));
-const ResetPasswordPage = lazy(() => import('./pages/ResetPasswordPage'));
-const ConsentSettingsPage = lazy(() => import('./pages/ConsentSettingsPage'));
-const DevOutboxPage = lazy(() => import('./pages/DevOutboxPage'));
-const SellerVerificationPage = lazy(() => import('./pages/SellerVerificationPage'));
-const SellerProfileEditorPage = lazy(() => import('./pages/SellerProfileEditorPage'));
-const SellerListingsPage = lazy(() => import('./pages/SellerListingsPage'));
-const SellerInquiriesPage = lazy(() => import('./pages/SellerInquiriesPage'));
-const BuyerInquiriesPage = lazy(() => import('./pages/BuyerInquiriesPage'));
-const NotificationSettingsPage = lazy(() => import('./pages/NotificationSettingsPage'));
-const SearchPage = lazy(() => import('./pages/SearchPage'));
-const PublicSellerProfilePage = lazy(() => import('./pages/PublicSellerProfilePage'));
-const ListingDetailPage = lazy(() => import('./pages/ListingDetailPage'));
-const AdminVerificationsPage = lazy(() => import('./pages/AdminVerificationsPage'));
-const AdminCategoriesPage = lazy(() => import('./pages/AdminCategoriesPage'));
-const AdminModerationPage = lazy(() => import('./pages/AdminModerationPage'));
-const AdminUsersPage = lazy(() => import('./pages/AdminUsersPage'));
-const AdminAnalyticsPage = lazy(() => import('./pages/AdminAnalyticsPage'));
-const AdminAuditLogsPage = lazy(() => import('./pages/AdminAuditLogsPage'));
+const JoinBuyerPage = lazyWithRetry(() => import('./pages/JoinBuyerPage'));
+const JoinSellerPage = lazyWithRetry(() => import('./pages/JoinSellerPage'));
+const ForgotPasswordPage = lazyWithRetry(() => import('./pages/ForgotPasswordPage'));
+const ResetPasswordPage = lazyWithRetry(() => import('./pages/ResetPasswordPage'));
+const ConsentSettingsPage = lazyWithRetry(() => import('./pages/ConsentSettingsPage'));
+const DevOutboxPage = lazyWithRetry(() => import('./pages/DevOutboxPage'));
+const SellerVerificationPage = lazyWithRetry(() => import('./pages/SellerVerificationPage'));
+const SellerProfileEditorPage = lazyWithRetry(() => import('./pages/SellerProfileEditorPage'));
+const SellerListingsPage = lazyWithRetry(() => import('./pages/SellerListingsPage'));
+const SellerInquiriesPage = lazyWithRetry(() => import('./pages/SellerInquiriesPage'));
+const BuyerInquiriesPage = lazyWithRetry(() => import('./pages/BuyerInquiriesPage'));
+const NotificationSettingsPage = lazyWithRetry(() => import('./pages/NotificationSettingsPage'));
+const SearchPage = lazyWithRetry(() => import('./pages/SearchPage'));
+const PublicSellerProfilePage = lazyWithRetry(() => import('./pages/PublicSellerProfilePage'));
+const ListingDetailPage = lazyWithRetry(() => import('./pages/ListingDetailPage'));
+const AdminVerificationsPage = lazyWithRetry(() => import('./pages/AdminVerificationsPage'));
+const AdminCategoriesPage = lazyWithRetry(() => import('./pages/AdminCategoriesPage'));
+const AdminModerationPage = lazyWithRetry(() => import('./pages/AdminModerationPage'));
+const AdminUsersPage = lazyWithRetry(() => import('./pages/AdminUsersPage'));
+const AdminAnalyticsPage = lazyWithRetry(() => import('./pages/AdminAnalyticsPage'));
+const AdminAuditLogsPage = lazyWithRetry(() => import('./pages/AdminAuditLogsPage'));
+const AccountPage = lazyWithRetry(() => import('./pages/AccountPage'));
 
 const AccessibilityPage = lazy(async () => ({
   default: function AccessibilityPage() {
@@ -348,7 +380,6 @@ function AppHeader({
   textSize,
   setTextSize,
   session,
-  onLogout,
 }: {
   highContrast: boolean;
   setHighContrast: (v: boolean | ((p: boolean) => boolean)) => void;
@@ -357,7 +388,6 @@ function AppHeader({
   textSize: TextSize;
   setTextSize: (v: TextSize) => void;
   session: AuthSession;
-  onLogout: () => void;
 }) {
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
@@ -366,6 +396,7 @@ function AppHeader({
   const [notifOpen, setNotifOpen] = useState(false);
   const [notifications, setNotifications] = useState<NotifItem[]>([]);
   const [pendingInquiryCount, setPendingInquiryCount] = useState(0);
+  const [meInfo, setMeInfo] = useState<{ displayName: string; avatarUrl: string | null } | null>(null);
   const headerRef = useRef<HTMLDivElement>(null);
 
   const isSeller = session.role === 'SELLER_APPROVED' || session.role === 'SELLER_OTHER';
@@ -376,6 +407,7 @@ function AppHeader({
     if (!session.isLoggedIn) {
       setNotifications([]);
       setPendingInquiryCount(0);
+      setMeInfo(null);
       return;
     }
     let cancelled = false;
@@ -383,6 +415,16 @@ function AppHeader({
       const token = await ensureValidAccessToken();
       if (!token || cancelled) return;
       const headers = { Authorization: `Bearer ${token}` };
+      void apiFetch<{ user?: { displayName?: string; avatarUrl?: string | null } }>('/auth/me', { headers })
+        .then((res) => {
+          if (!cancelled && res?.user) {
+            setMeInfo({
+              displayName: res.user.displayName || '',
+              avatarUrl: res.user.avatarUrl ?? null,
+            });
+          }
+        })
+        .catch(() => {});
       void apiFetch<{ notifications?: NotifItem[] }>('/notifications', { headers })
         .then((res) => {
           if (!cancelled && Array.isArray(res?.notifications)) {
@@ -464,13 +506,12 @@ function AppHeader({
   return (
     <div ref={headerRef} className="header-sticky-host">
       <header className="prism-header">
-        <Link to="/" className="logo" aria-label={`abLE — ${t('app.title')}`}>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" aria-hidden="true">
-            <path d="M12 3l9 16H3z" />
-            <path d="M2 12l8 1" stroke="#ffc65c" />
-            <path d="M16 11l6-2M16 14l6 1" stroke="#6cc7e0" />
-          </svg>
-          <span>abLE</span>
+        <Link to="/" className="logo">
+          <img src="/prism-logo.png" alt="" className="logo-img" />
+          <span className="logo-wordmark">
+            <span className="logo-title">Prism</span>
+            <span className="logo-tagline">{t('app.tagline')}</span>
+          </span>
         </Link>
 
         <nav className="prism-nav" aria-label={t('app.title')}>
@@ -497,9 +538,14 @@ function AppHeader({
             </>
           )}
           {isAdmin && (
-            <NavLink to={session.adminScope === 'MODERATOR' ? '/admin/moderation' : '/admin/verifications'}>
-              {session.adminScope === 'MODERATOR' ? t('nav.adminModeration') : t('nav.review')}
-            </NavLink>
+            <>
+              {session.adminScope !== 'MODERATOR' && (
+                <NavLink to="/admin/verifications">{t('admin.navApprovals')}</NavLink>
+              )}
+              {session.adminScope !== 'REVIEWER' && (
+                <NavLink to="/admin/moderation">{t('admin.navComplaints')}</NavLink>
+              )}
+            </>
           )}
         </nav>
 
@@ -553,13 +599,26 @@ function AppHeader({
           )}
 
           {session.isLoggedIn ? (
-            <button
-              type="button"
-              className="ib"
-              onClick={onLogout}
+            <Link
+              to="/account"
+              className="ib header-avatar-btn"
+              aria-label={
+                meInfo?.displayName
+                  ? `${t('nav.accountProfile')} — ${meInfo.displayName}`
+                  : t('nav.accountProfile')
+              }
+              title={meInfo?.displayName || t('nav.accountProfile')}
             >
-              {t('nav.logout')}
-            </button>
+              {meInfo?.avatarUrl ? (
+                <AuthImage src={meInfo.avatarUrl} alt={meInfo.displayName} className="header-avatar-img" />
+              ) : meInfo?.displayName ? (
+                <span className="header-avatar-initial" aria-hidden="true">
+                  {meInfo.displayName.trim().charAt(0).toUpperCase()}
+                </span>
+              ) : (
+                <UserAvatarIcon />
+              )}
+            </Link>
           ) : (
             <Link to="/login" className="ib">
               {t('nav.login')}
@@ -588,6 +647,9 @@ function AppHeader({
           </button>
           {session.isLoggedIn && (
             <>
+              <Link to="/account" className="pop-row" onClick={() => setSettingsOpen(false)}>
+                <span>{t('nav.accountProfile')}</span>
+              </Link>
               <Link to="/settings/consent" className="pop-row" onClick={() => setSettingsOpen(false)}>
                 <span>{t('nav.consentSettings')}</span>
               </Link>
@@ -835,7 +897,6 @@ function AppContent() {
         textSize={textSize}
         setTextSize={setTextSize}
         session={session}
-        onLogout={() => void handleLogout()}
       />
 
       <main id="main-content" tabIndex={-1}>
@@ -856,8 +917,9 @@ function AppContent() {
             </button>
           </div>
         )}
-        <Suspense fallback={<div role="status">{t('app.loading')}</div>}>
-          <Routes>
+        <RouteErrorBoundary>
+          <Suspense fallback={<div role="status">{t('app.loading')}</div>}>
+            <Routes>
             <Route path="/" element={<HomePage />} />
             <Route path="/search" element={<SearchPage />} />
             <Route path="/discover" element={<SearchPage />} />
@@ -865,6 +927,8 @@ function AppContent() {
             <Route path="/join/buyer" element={<JoinBuyerPage />} />
             <Route path="/join/seller" element={<JoinSellerPage />} />
             <Route path="/login" element={<LoginPage />} />
+            <Route path="/account" element={<AccountPage onLogout={() => void handleLogout()} />} />
+            <Route path="/profile" element={<AccountPage onLogout={() => void handleLogout()} />} />
             <Route path="/forgot-password" element={<ForgotPasswordPage />} />
             <Route path="/reset-password" element={<ResetPasswordPage />} />
             <Route path="/settings/consent" element={<ConsentSettingsPage />} />
@@ -974,6 +1038,7 @@ function AppContent() {
             <Route path="/grievance" element={<LegalPage kind="grievance" />} />
           </Routes>
         </Suspense>
+        </RouteErrorBoundary>
       </main>
 
       <div className="safety-wrap">

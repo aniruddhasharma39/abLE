@@ -1,4 +1,19 @@
-const API_BASE = import.meta.env.VITE_API_BASE_URL ?? '/api';
+const API_BASE = (import.meta.env.VITE_API_BASE_URL ?? '/api').replace(/\/$/, '');
+
+export function resolveApiUrl(pathOrUrl: string): string {
+  if (!pathOrUrl) return pathOrUrl;
+  if (/^https?:\/\//i.test(pathOrUrl) || pathOrUrl.startsWith('blob:') || pathOrUrl.startsWith('data:')) {
+    return pathOrUrl;
+  }
+  if (pathOrUrl.startsWith('/api/') || pathOrUrl === '/api') {
+    const suffix = pathOrUrl.slice(4);
+    return `${API_BASE}${suffix}`;
+  }
+  if (pathOrUrl.startsWith('/')) {
+    return `${API_BASE}${pathOrUrl}`;
+  }
+  return `${API_BASE}/${pathOrUrl}`;
+}
 
 let refreshPromise: Promise<string | null> | null = null;
 

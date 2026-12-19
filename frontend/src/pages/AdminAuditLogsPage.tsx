@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { apiFetch } from '../api/client';
+import { AdminNav } from '../components/AdminNav';
 
 interface AuditRow {
   auditId: number;
@@ -78,6 +79,7 @@ export default function AdminAuditLogsPage() {
 
   return (
     <section aria-labelledby="audit-logs-heading">
+      <AdminNav />
       <h1 id="audit-logs-heading">{t('mod.auditHeading')}</h1>
 
       <form onSubmit={handleFilterSubmit} className="nav-links" style={{ marginBottom: '12px' }}>

@@ -1,3 +1,5 @@
+import nodemailer from 'nodemailer';
+
 export interface OutboxMessage {
   id: string;
   channel: 'SMS' | 'EMAIL';
@@ -16,10 +18,14 @@ export interface NotificationProvider {
 }
 
 export interface BrevoProviderConfig {
-  apiKey: string;
+  apiKey?: string;
   senderEmail: string;
   senderName?: string;
   apiBaseUrl?: string;
+  smtpKey?: string;
+  smtpLogin?: string;
+  smtpHost?: string;
+  smtpPort?: number;
 }
 
 function createOutboxRecorder() {
@@ -80,6 +86,32 @@ export function createBrevoNotificationProvider(
   const baseUrl = (config.apiBaseUrl ?? 'https://api.brevo.com').replace(/\/$/, '');
   const senderName = config.senderName?.trim() || 'PRISM';
   const senderEmail = config.senderEmail.trim();
+  const hasSmtp = Boolean(config.smtpLogin?.trim() && config.smtpKey?.trim());
+  const smtpTransporter = hasSmtp
+    ? nodemailer.createTransport({
+        host: config.smtpHost ?? 'smtp-relay.brevo.com',
+        port: config.smtpPort ?? 587,
+        secure: (config.smtpPort ?? 587) === 465,
+        auth: {
+          user: config.smtpLogin!.trim(),
+          pass: config.smtpKey!.trim(),
+        },
+      })
+    : null;
+
+  const sendViaSmtp = async (to: string, subject: string, body: string, resolvedHtml: string): Promise<string> => {
+    if (!smtpTransporter) {
+      throw new Error('Brevo SMTP credentials (BREVO_SMTP_LOGIN + BREVO_SMTP_KEY) are not configured.');
+    }
+    const info = await smtpTransporter.sendMail({
+      from: `"${senderName}" <${senderEmail}>`,
+      to: to.trim(),
+      subject,
+      text: body,
+      html: resolvedHtml,
+    });
+    return String(info.messageId ?? 'smtp-ok');
+  };
 
   return {
     async sendSms(to: string, body: string): Promise<void> {
@@ -88,6 +120,14 @@ export function createBrevoNotificationProvider(
     },
     async sendEmail(to: string, subject: string, body: string, htmlBody?: string): Promise<void> {
       const resolvedHtml = htmlBody ?? wrapPlainTextAsHtml(subject, body);
+
+      if (!config.apiKey?.trim()) {
+        const messageId = await sendViaSmtp(to, subject, body, resolvedHtml);
+        outbox.push({ channel: 'EMAIL', to, subject, body, textBody: body, htmlBody: resolvedHtml });
+        console.log(`[BREVO SMTP] to=${to} subject=${subject} messageId=${messageId}`);
+        return;
+      }
+
       const response = await fetchImpl(`${baseUrl}/v3/smtp/email`, {
         method: 'POST',
         headers: {
@@ -114,6 +154,13 @@ export function createBrevoNotificationProvider(
         } catch {
           const rawText = await response.text().catch(() => '');
           if (rawText) detail = rawText;
+        }
+
+        if (smtpTransporter && response.status === 401 && /ip|unauthori[sz]ed|unrecogni[sz]ed/i.test(detail)) {
+          const messageId = await sendViaSmtp(to, subject, body, resolvedHtml);
+          outbox.push({ channel: 'EMAIL', to, subject, body, textBody: body, htmlBody: resolvedHtml });
+          console.log(`[BREVO SMTP FALLBACK] to=${to} subject=${subject} messageId=${messageId}`);
+          return;
         }
 
         if (response.status === 401 && /ip|unauthori[sz]ed|unrecogni[sz]ed/i.test(detail)) {

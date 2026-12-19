@@ -64,6 +64,8 @@ export default function LoginPage() {
       } else {
         navigate('/admin/verifications');
       }
+    } else if (res.role === 'BUYER') {
+      navigate('/');
     }
   };
 

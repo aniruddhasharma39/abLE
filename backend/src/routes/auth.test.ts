@@ -322,4 +322,62 @@ describe('Restored Auth Routes (merge 7aa90a8 regression fixes)', () => {
     const otpQuery = queries.find((q) => q.sql.includes('FROM otp_challenges'));
     expect(otpQuery?.params?.[0]).toBe('buyer@example.com');
   });
+
+  it('GET and PATCH /api/auth/me returns profile with avatarUrl and updates details cleanly', async () => {
+    const sellerToken = signAccessToken({ sub: 'seller-me-1', role: 'SELLER_APPROVED' }, JWT_SECRET);
+    const updates: unknown[] = [];
+    const mockPool = {
+      query: vi.fn(async (sql: string, params?: unknown[]) => {
+        if (sql.includes('FROM users u') && sql.includes('LEFT JOIN seller_profiles')) {
+          if (sql.includes('avatar_media_id')) {
+            return {
+              rows: [
+                {
+                  user_id: 'seller-me-1',
+                  role: 'SELLER',
+                  admin_scope: null,
+                  display_name: 'Meera Kumari',
+                  email: 'meera@example.com',
+                  mobile: '+919800000001',
+                  city: 'Jaipur',
+                  state: 'Rajasthan',
+                  account_status: 'ACTIVE',
+                  verification_state: 'APPROVED',
+                  slug: 'meera-blue-pottery',
+                  headline: 'Pottery Artist',
+                  availability_status: 'AVAILABLE',
+                  avatar_media_id: 'media-avatar-1',
+                },
+              ],
+            };
+          }
+          return { rows: [{ account_status: 'ACTIVE', role: 'SELLER', verification_state: 'APPROVED' }] };
+        }
+        if (sql.includes('UPDATE users') && sql.includes('display_name')) {
+          updates.push(params);
+          return { rows: [] };
+        }
+        return { rows: [] };
+      }),
+    } as unknown as Pool;
+
+    const app = createApp({ pool: mockPool, storage: createMemoryStorageAdapter(), jwtSecret: JWT_SECRET });
+    const meRes = await request(app)
+      .get('/api/auth/me')
+      .set('Authorization', `Bearer ${sellerToken}`)
+      .set('Origin', 'https://able-marketplace.vercel.app');
+
+    expect(meRes.status).toBe(200);
+    expect(meRes.headers['access-control-allow-origin']).toBe('https://able-marketplace.vercel.app');
+    expect(meRes.body.user.avatarUrl).toBe('/api/media/media-avatar-1');
+    expect(meRes.body.user.slug).toBe('meera-blue-pottery');
+
+    const patchRes = await request(app)
+      .patch('/api/auth/me')
+      .set('Authorization', `Bearer ${sellerToken}`)
+      .send({ displayName: 'Meera Studio', city: 'Jaipur', state: 'Rajasthan' });
+    expect(patchRes.status).toBe(200);
+    expect(patchRes.body.updated).toBe(true);
+    expect(updates).toHaveLength(1);
+  });
 });

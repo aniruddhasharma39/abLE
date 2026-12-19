@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { resolveApiUrl } from '../api/client';
 
 interface AuthImageProps {
   src: string;
@@ -9,12 +10,13 @@ interface AuthImageProps {
 }
 
 export function AuthImage({ src, alt, className, style, loading = 'eager' }: AuthImageProps) {
-  const [resolvedSrc, setResolvedSrc] = useState(src);
+  const targetUrl = resolveApiUrl(src);
+  const [resolvedSrc, setResolvedSrc] = useState(targetUrl);
   const [triedAuth, setTriedAuth] = useState(false);
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
-    setResolvedSrc(src);
+    setResolvedSrc(resolveApiUrl(src));
     setTriedAuth(false);
     setFailed(false);
   }, [src]);
@@ -42,7 +44,7 @@ export function AuthImage({ src, alt, className, style, loading = 'eager' }: Aut
       setFailed(true);
       return;
     }
-    void fetch(src, { headers: { Authorization: `Bearer ${token}` } })
+    void fetch(targetUrl, { headers: { Authorization: `Bearer ${token}` } })
       .then((res) => {
         if (!res.ok) throw new Error('Image fetch failed');
         return res.blob();

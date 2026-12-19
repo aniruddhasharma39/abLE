@@ -53,7 +53,7 @@ interface ProfileResponse {
   pendingModeration: { edit_id: string; flag_reasons: string[] } | null;
 }
 
-export default function SellerProfileEditorPage() {
+export default function SellerProfileEditorPage({ embedded = false }: { embedded?: boolean } = {}) {
   const { t } = useTranslation();
   const { showToast } = useToast();
   const errorSummaryRef = useRef<HTMLDivElement>(null);
@@ -474,7 +474,13 @@ export default function SellerProfileEditorPage() {
 
   return (
     <section aria-labelledby="profile-editor-heading">
-      <h1 id="profile-editor-heading">{t('profile.editorHeading')}</h1>
+      {embedded ? (
+        <h2 id="profile-editor-heading" style={{ marginTop: '8px' }}>
+          {t('profile.editorHeading')}
+        </h2>
+      ) : (
+        <h1 id="profile-editor-heading">{t('profile.editorHeading')}</h1>
+      )}
       <p>
         <strong>{t('onboarding.statusLabel')}:</strong> {verificationState}
         {publishedAt && slug && (

@@ -44,11 +44,11 @@ export const SRS_NOTIFICATION_MATRIX: Record<NotificationEventType, EventChannel
  */
 export const DLT_SMS_TEMPLATES: Record<string, (vars: Record<string, string>) => string> = {
   INQUIRY_NEW: (v) =>
-    `Divyang Marketplace: New ${v.needType ?? 'buyer'} inquiry received for ${v.listingTitle ?? 'your profile'}. Log in to respond within 7 days.`,
+    `Prism: New ${v.needType ?? 'buyer'} inquiry received for ${v.listingTitle ?? 'your profile'}. Log in to respond within 7 days.`,
   INQUIRY_ACCEPTED: (v) =>
-    `Divyang Marketplace: Inquiry ${v.inquiryRef ?? ''} accepted. Log in to view shared details safely.`,
+    `Prism: Inquiry ${v.inquiryRef ?? ''} accepted. Log in to view shared details safely.`,
   SUSPENSION_OR_APPEAL: (v) =>
-    `Divyang Marketplace notice: Your inquiry or account status was updated (${v.reason ?? 'policy review'}). Log in for details.`,
+    `Prism notice: Your inquiry or account status was updated (${v.reason ?? 'policy review'}). Log in for details.`,
 };
 
 export function renderAccessibleEmail(subject: string, heading: string, bodyParagraphs: string[]) {
@@ -64,7 +64,7 @@ export function renderAccessibleEmail(subject: string, heading: string, bodyPara
     <h1>${escapedHeading}</h1>
     ${htmlParagraphs}
     <hr />
-    <p><small>Divyang Talent &amp; Enterprise Marketplace — Payments and delivery are agreed directly between buyer and seller.</small></p>
+    <p><small>Prism — Verified Divyangjan Talent &amp; Enterprise Marketplace — Payments and delivery are agreed directly between buyer and seller.</small></p>
   </main>
 </body>
 </html>`;

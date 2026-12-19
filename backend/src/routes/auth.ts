@@ -639,7 +639,7 @@ export function createAuthRouter(deps: AuthRouterDeps): Router {
         );
         await notifications.sendEmail(target, 'Your PRISM Verification Code', textBody, htmlBody);
       } else {
-        await notifications.sendSms(target, `Your Divyang Marketplace OTP is ${code}. Valid for 5 minutes.`);
+        await notifications.sendSms(target, `Your Prism OTP is ${code}. Valid for 5 minutes.`);
       }
     } catch (err) {
       const challengeId = inserted.rows[0]?.challenge_id;
@@ -1076,7 +1076,7 @@ export function createAuthRouter(deps: AuthRouterDeps): Router {
       const resetLink = `${origin}/reset-password?token=${encodeURIComponent(rawToken)}`;
       await notifications.sendEmail(
         email,
-        'Reset your Divyang Marketplace password',
+        'Reset your Prism password',
         `Open this single-use link within 30 minutes to reset your password: ${resetLink}`,
       );
       await writeAuditLog(pool, {
@@ -1167,6 +1167,110 @@ export function createAuthRouter(deps: AuthRouterDeps): Router {
       res.json({ messages: notifications.listOutbox() });
     });
   }
+
+  router.get('/auth/me', async (req: Request, res: Response) => {
+    if (!req.authUser) {
+      res.status(401).json({ error: { code: 'UNAUTHORIZED', message: 'Authentication required.' } });
+      return;
+    }
+    const userRes = await pool.query<{
+      user_id: string;
+      role: string;
+      admin_scope: string | null;
+      display_name: string;
+      email: string | null;
+      mobile: string | null;
+      city: string | null;
+      state: string | null;
+      account_status: string;
+      verification_state: string | null;
+      slug: string | null;
+      headline: string | null;
+      availability_status: string | null;
+      avatar_media_id: string | null;
+    }>(
+      `SELECT u.user_id, u.role, u.admin_scope, u.display_name, u.email, u.mobile,
+              COALESCE(sp.city, u.city) AS city,
+              COALESCE(sp.state, u.state) AS state,
+              u.account_status,
+              sp.verification_state,
+              sp.slug,
+              sp.headline,
+              sp.availability_status,
+              (SELECT m.media_id
+               FROM media_assets m
+               WHERE m.owner_id = u.user_id AND m.kind = 'PHOTO' AND m.status <> 'REMOVED'
+               ORDER BY m.created_at DESC
+               LIMIT 1) AS avatar_media_id
+       FROM users u
+       LEFT JOIN seller_profiles sp ON sp.seller_id = u.user_id
+       WHERE u.user_id = $1`,
+      [req.authUser.userId],
+    );
+    const u = userRes.rows[0];
+    if (!u) {
+      res.status(404).json({ error: { code: 'NOT_FOUND', message: 'User account not found.' } });
+      return;
+    }
+    res.json({
+      user: {
+        userId: u.user_id,
+        role: u.role,
+        adminScope: u.admin_scope,
+        displayName: u.display_name,
+        email: u.email,
+        mobile: u.mobile,
+        city: u.city ?? '',
+        state: u.state ?? '',
+        accountStatus: u.account_status,
+        verificationState: u.verification_state,
+        slug: u.slug,
+        headline: u.headline ?? '',
+        availabilityStatus: u.availability_status,
+        avatarUrl: u.avatar_media_id ? `/api/media/${u.avatar_media_id}` : null,
+      },
+    });
+  });
+
+  router.patch('/auth/me', async (req: Request, res: Response) => {
+    if (!req.authUser) {
+      res.status(401).json({ error: { code: 'UNAUTHORIZED', message: 'Authentication required.' } });
+      return;
+    }
+    const patchSchema = z.object({
+      displayName: z.string().trim().min(1).max(100),
+      city: z.string().trim().max(80).optional(),
+      state: z.string().trim().max(80).optional(),
+    });
+    const parsed = patchSchema.safeParse(req.body ?? {});
+    if (!parsed.success) {
+      res.status(400).json({ error: { code: 'VALIDATION_ERROR', message: 'Please enter a valid display name and location.' } });
+      return;
+    }
+    const { displayName, city, state } = parsed.data;
+    await pool.query(
+      `UPDATE users
+       SET display_name = $1,
+           city = COALESCE($2, city),
+           state = COALESCE($3, state),
+           updated_at = NOW()
+       WHERE user_id = $4`,
+      [displayName, city ?? null, state ?? null, req.authUser.userId],
+    );
+    if (req.authUser.role === 'SELLER_APPROVED' || req.authUser.role === 'SELLER_OTHER') {
+      await pool
+        .query(
+          `UPDATE seller_profiles
+           SET city = COALESCE($1, city),
+               state = COALESCE($2, state),
+               updated_at = NOW()
+           WHERE seller_id = $3`,
+          [city ?? null, state ?? null, req.authUser.userId],
+        )
+        .catch(() => {});
+    }
+    res.json({ updated: true, displayName, city: city ?? '', state: state ?? '' });
+  });
 
   return router;
 }

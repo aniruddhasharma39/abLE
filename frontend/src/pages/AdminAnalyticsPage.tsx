@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { apiFetch } from '../api/client';
+import { AdminNav } from '../components/AdminNav';
 
 interface AnalyticsData {
   range: string;
@@ -90,6 +91,7 @@ export default function AdminAnalyticsPage() {
 
   return (
     <section aria-labelledby="analytics-heading">
+      <AdminNav />
       <h1 id="analytics-heading">{t('mod.analyticsHeading')}</h1>
 
       <div className="nav-links" style={{ marginBottom: '16px' }}>

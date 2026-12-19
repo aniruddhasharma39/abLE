@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { apiFetch } from '../api/client';
+import { AdminNav } from '../components/AdminNav';
 import { useToast } from '../components/ToastContext';
 
 interface CategoryItem {
@@ -75,6 +76,7 @@ export default function AdminCategoriesPage() {
 
   return (
     <section aria-labelledby="admin-cat-heading">
+      <AdminNav />
       <h1 id="admin-cat-heading">{t('catalogue.adminCatHeading')}</h1>
       {message && <p role="status">{message}</p>}
       <form className="form-card" onSubmit={handleAdd}>

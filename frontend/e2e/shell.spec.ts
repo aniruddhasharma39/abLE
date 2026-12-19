@@ -68,4 +68,55 @@ test.describe('Phase 0 Shell & Accessibility (NFR-ACC-01, IF-UI-01..10, FR-BND-0
     );
     expect(hasOverflow).toBe(false);
   });
+
+  test('renders Prism logo, cursive tagline, no hero card, and routes header avatar to account with logout', async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      window.localStorage.setItem(
+        'divyang_token',
+        'header.' + btoa(JSON.stringify({ sub: 'buyer-1', role: 'BUYER', exp: 9999999999 })) + '.sig',
+      );
+    });
+    await page.route(
+      (u) => u.pathname.startsWith('/api/'),
+      async (route) => {
+        const url = route.request().url();
+        if (url.includes('/api/auth/me')) {
+          await route.fulfill({
+            json: {
+              user: {
+                userId: 'buyer-1',
+                role: 'BUYER',
+                adminScope: null,
+                displayName: 'Asha Buyer',
+                email: 'asha@example.com',
+                mobile: null,
+                city: 'Jaipur',
+                state: 'Rajasthan',
+                accountStatus: 'ACTIVE',
+                verificationState: null,
+                slug: null,
+                headline: '',
+                availabilityStatus: null,
+                avatarUrl: null,
+              },
+            },
+          });
+          return;
+        }
+        await route.fulfill({ json: { items: [], notifications: [], categories: [] } });
+      },
+    );
+
+    await page.goto('/');
+    await expect(page.locator('header .logo-img')).toHaveAttribute('src', '/prism-logo.png');
+    await expect(page.locator('.home-tagline-cursive')).toContainText('for the light you have');
+    await expect(page.locator('.hero')).toHaveCount(0);
+
+    await expect(page.locator('header .header-avatar-btn')).toBeVisible();
+    await page.locator('header .header-avatar-btn').click();
+    await expect(page).toHaveURL(/\/account/);
+    await expect(page.getByRole('button', { name: 'Log Out' })).toBeVisible();
+  });
 });

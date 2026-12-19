@@ -128,7 +128,7 @@ function renderSsrSearchHtml(query: SearchQueryInput, result: SearchResultDto): 
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <title>Search Marketplace — Divyang Talent & Enterprise Marketplace</title>
+  <title>Search — Prism Verified Divyangjan Marketplace</title>
 </head>
 <body>
   <main style="max-width:960px;margin:24px auto;font-family:sans-serif;padding:0 16px;">

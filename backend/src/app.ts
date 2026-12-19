@@ -39,6 +39,7 @@ export function createApp(deps: AppDeps) {
 
   app.use(
     helmet({
+      crossOriginResourcePolicy: { policy: 'cross-origin' },
       contentSecurityPolicy: {
         directives: {
           defaultSrc: ["'self'"],
@@ -49,14 +50,32 @@ export function createApp(deps: AppDeps) {
             'https://w.soundcloud.com',
             'https://www.instagram.com',
           ],
-          imgSrc: ["'self'", 'data:', 'blob:'],
+          imgSrc: ["'self'", 'data:', 'blob:', 'https:'],
         },
       },
     }),
   );
+  const configuredOrigins = (deps.corsOrigin ?? 'http://localhost:5173')
+    .split(',')
+    .map((origin) => origin.trim())
+    .filter(Boolean);
+  const allowedOrigins = new Set<string>([
+    ...configuredOrigins,
+    'http://localhost:5173',
+    'http://127.0.0.1:5173',
+    'https://able-marketplace.vercel.app',
+  ]);
+  const vercelPreviewOriginRegex = /^https:\/\/(able-marketplace|prism)(-[a-z0-9-]+)?\.vercel\.app$/i;
+
   app.use(
     cors({
-      origin: deps.corsOrigin ?? 'http://localhost:5173',
+      origin(origin, callback) {
+        if (!origin || allowedOrigins.has(origin) || vercelPreviewOriginRegex.test(origin)) {
+          callback(null, true);
+          return;
+        }
+        callback(null, false);
+      },
       credentials: true,
     }),
   );
@@ -76,7 +95,9 @@ export function createApp(deps: AppDeps) {
 
   const notifications =
     deps.notificationProvider ??
-    (nodeEnv !== 'test' && deps.brevo?.apiKey && deps.brevo?.senderEmail
+    (nodeEnv !== 'test' &&
+    deps.brevo?.senderEmail &&
+    Boolean(deps.brevo.apiKey || (deps.brevo.smtpLogin && deps.brevo.smtpKey))
       ? createBrevoNotificationProvider(deps.brevo)
       : createDevNotificationProvider());
   app.use(

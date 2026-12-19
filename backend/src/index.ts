@@ -14,11 +14,13 @@ const app = createApp({
   jwtSecret: env.JWT_SECRET,
   nodeEnv: env.NODE_ENV,
   brevo:
-    env.BREVO_API_KEY && env.BREVO_SENDER_EMAIL
+    env.BREVO_SENDER_EMAIL && (env.BREVO_API_KEY || (env.BREVO_SMTP_LOGIN && env.BREVO_SMTP_KEY))
       ? {
           apiKey: env.BREVO_API_KEY,
           senderEmail: env.BREVO_SENDER_EMAIL,
           senderName: env.BREVO_SENDER_NAME,
+          smtpKey: env.BREVO_SMTP_KEY,
+          smtpLogin: env.BREVO_SMTP_LOGIN,
         }
       : undefined,
 });

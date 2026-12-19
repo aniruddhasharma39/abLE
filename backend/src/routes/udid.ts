@@ -314,6 +314,11 @@ export function createUdidRouter(deps: UdidRouterDeps): Router {
         verification_id: string;
         seller_id: string;
         display_name: string;
+        email: string | null;
+        mobile: string | null;
+        city: string | null;
+        state: string | null;
+        headline: string | null;
         udid_number_enc: string;
         document_type: string;
         validity_type: string;
@@ -323,10 +328,17 @@ export function createUdidRouter(deps: UdidRouterDeps): Router {
         reviewer_name: string | null;
         duplicate_flagged: boolean;
         submitted_at: string;
+        decision_reason_code: string | null;
+        decision_note: string | null;
       }>(
         `SELECT uv.verification_id,
                 uv.seller_id,
                 u.display_name,
+                u.email,
+                u.mobile,
+                COALESCE(sp.city, u.city) AS city,
+                COALESCE(sp.state, u.state) AS state,
+                sp.headline,
                 uv.udid_number_enc,
                 uv.document_type,
                 uv.validity_type,
@@ -341,7 +353,9 @@ export function createUdidRouter(deps: UdidRouterDeps): Router {
                     AND af.target_id = uv.seller_id::text
                     AND af.resolved_at IS NULL
                 ) AS duplicate_flagged,
-                uv.submitted_at
+                uv.submitted_at,
+                uv.decision_reason_code,
+                uv.decision_note
          FROM udid_verifications uv
          JOIN users u ON u.user_id = uv.seller_id
          JOIN seller_profiles sp ON sp.seller_id = uv.seller_id
@@ -364,6 +378,11 @@ export function createUdidRouter(deps: UdidRouterDeps): Router {
           verification_id: r.verification_id,
           seller_id: r.seller_id,
           display_name: r.display_name,
+          email: r.email ?? null,
+          mobile: r.mobile ?? null,
+          city: r.city ?? null,
+          state: r.state ?? null,
+          headline: r.headline ?? null,
           masked_udid: maskedUdid,
           document_type: r.document_type,
           validity_type: r.validity_type,
@@ -373,6 +392,8 @@ export function createUdidRouter(deps: UdidRouterDeps): Router {
           reviewer_name: r.reviewer_name,
           duplicate_flagged: r.duplicate_flagged,
           submitted_at: r.submitted_at,
+          decision_reason_code: r.decision_reason_code ?? null,
+          decision_note: r.decision_note ?? null,
           overdue: ageDays > 3,
           escalated: ageDays > 5,
         };

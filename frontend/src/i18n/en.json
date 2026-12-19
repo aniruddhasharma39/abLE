@@ -1,6 +1,8 @@
 {
   "app": {
-    "title": "Divyang Talent & Enterprise Marketplace",
+    "brandName": "Prism",
+    "tagline": "for the light you have",
+    "title": "Prism — Verified Divyangjan Talent & Enterprise Marketplace",
     "skipToContent": "Skip to main content",
     "loading": "Loading...",
     "disclaimer": "Payments and delivery are agreed directly between buyer and seller. The platform is not a party to the transaction.",
@@ -20,6 +22,7 @@
     "joinSeller": "Join as Seller",
     "login": "Log In",
     "logout": "Log Out",
+    "accountProfile": "Profile & Account",
     "consentSettings": "Privacy & Consent",
     "sellerProfile": "Seller Profile",
     "sellerListings": "My Listings",
@@ -49,6 +52,7 @@
     "textXLarge": "Extra Large"
   },
   "home": {
+    "brandHeading": "Prism",
     "badge": "UDID-Verified & Accessible Marketplace",
     "prismHeroTitlePre": "Be a prism for the ",
     "prismHeroTitleGlow": "light",
@@ -127,6 +131,27 @@
     "draftSummary": "Draft Summary",
     "editDetails": "Edit Details",
     "continueToUdid": "Continue to UDID Verification"
+  },
+  "account": {
+    "heading": "My Profile & Account",
+    "signInPrompt": "Log in to manage your profile details and account settings.",
+    "detailsHeading": "Account Details",
+    "saveBtn": "Save Account Details",
+    "savedToast": "Account details updated."
+  },
+  "admin": {
+    "navApprovals": "Approvals",
+    "navSellerApprovals": "Seller Approvals",
+    "navComplaints": "Complaints",
+    "navUsers": "Users",
+    "navCategories": "Categories",
+    "navAnalytics": "Analytics",
+    "navAuditLogs": "Audit Logs",
+    "consoleBtn": "Admin Console",
+    "previewDoc": "Preview Document",
+    "docPreviewPrefix": "Document preview ready",
+    "rejectNoteHint": "Rejection requires a clear reason and note (at least 20 characters).",
+    "sellerLocation": "Location"
   },
   "udid": {
     "sellerHeading": "UDID Verification",

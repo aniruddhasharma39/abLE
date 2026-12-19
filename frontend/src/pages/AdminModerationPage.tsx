@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { apiFetch } from '../api/client';
+import { AdminNav } from '../components/AdminNav';
 import { useToast } from '../components/ToastContext';
 
 interface ReportItem {
@@ -186,6 +187,7 @@ export default function AdminModerationPage() {
 
   return (
     <section aria-labelledby="mod-heading">
+      <AdminNav />
       <h1 id="mod-heading" style={{ fontSize: 'clamp(1.8rem, 4vw, 2.4rem)', marginBottom: '12px' }}>
         {t('mod.moderationHeading')}
       </h1>

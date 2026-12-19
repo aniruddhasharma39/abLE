@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { apiFetch } from '../api/client';
+import { AdminNav } from '../components/AdminNav';
 import { useToast } from '../components/ToastContext';
 
 interface AdminUserRow {
@@ -166,6 +167,7 @@ export default function AdminUsersPage() {
 
   return (
     <section aria-labelledby="admin-users-heading">
+      <AdminNav />
       <h1 id="admin-users-heading">{t('mod.usersHeading')}</h1>
 
       <div className="nav-links" style={{ marginBottom: '12px' }}>
