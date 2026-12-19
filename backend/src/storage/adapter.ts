@@ -179,20 +179,24 @@ export function createCloudinaryStorageAdapter(cloudinaryUrl: string): StorageAd
     async getObject(bucket: BucketName, key: string): Promise<StoredObject | null> {
       const local = devFallback.get(`${bucket}/${key}`);
       if (local) return local;
+      const extMatch = key.match(/\.[a-z0-9]+$/i);
+      const candidates = extMatch ? [key, `${key}${extMatch[0]}`] : [key];
       for (const kind of ['image', 'raw']) {
-        try {
-          const res = await fetch(
-            `https://res.cloudinary.com/${cloudName}/${kind}/upload/${bucket}/${key}`,
-          );
-          if (res.ok) {
-            const arr = await res.arrayBuffer();
-            return {
-              buffer: Buffer.from(arr),
-              contentType: res.headers.get('content-type') ?? 'application/octet-stream',
-            };
+        for (const candidateKey of candidates) {
+          try {
+            const res = await fetch(
+              `https://res.cloudinary.com/${cloudName}/${kind}/upload/${bucket}/${candidateKey}`,
+            );
+            if (res.ok) {
+              const arr = await res.arrayBuffer();
+              return {
+                buffer: Buffer.from(arr),
+                contentType: res.headers.get('content-type') ?? 'application/octet-stream',
+              };
+            }
+          } catch {
+            // try next candidate or resource type
           }
-        } catch {
-          // try next resource type
         }
       }
       return null;
