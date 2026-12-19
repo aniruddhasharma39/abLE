@@ -8,7 +8,7 @@ import { createPool } from './pool.js';
 import { hashPassword } from '../auth/password.js';
 import { encryptUdid } from '../udid/crypto.js';
 import { rebuildSearchIndex } from '../search/service.js';
-import { createSupabaseStorageAdapter, putStorageObject } from '../storage/adapter.js';
+import { createCloudinaryStorageAdapter, createSupabaseStorageAdapter, putStorageObject } from '../storage/adapter.js';
 
 const SEED_ASSETS_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), 'seed-assets');
 
@@ -48,7 +48,9 @@ async function main() {
   }
 
   const pool = createPool(env.DATABASE_URL);
-  const storage = createSupabaseStorageAdapter(env.SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY);
+  const storage = env.CLOUDINARY_URL
+    ? createCloudinaryStorageAdapter(env.CLOUDINARY_URL)
+    : createSupabaseStorageAdapter(env.SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY);
   const uploadedSeedKeys = new Set<string>();
 
   async function ensureSeedMediaAsset(
