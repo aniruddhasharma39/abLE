@@ -388,16 +388,6 @@ export default function ListingDetailPage() {
                 </Link>
               </div>
             </div>
-          ) : viewerRole === 'SELLER_OTHER' ? (
-            <div className="owner-panel">
-              <h2>{t('inquiries.formHeading')}</h2>
-              <p className="muted">You are signed in as a seller. Switch to a buyer account to send inquiries.</p>
-              <div className="owner-action-stack">
-                <Link className="btn sec" to="/search">
-                  {t('nav.discover')}
-                </Link>
-              </div>
-            </div>
           ) : listing.isLimitedCard ? (
             <div className="owner-panel">
               <h2>{t('inquiries.formHeading')}</h2>
