@@ -137,10 +137,11 @@ export default function JoinSellerPage() {
 
   const handleStep1Next = () => {
     const nextErrors: Record<string, string> = {};
-    if (!displayName.trim()) nextErrors.displayName = t('auth.requiredField');
-    if (!dob) nextErrors.dob = t('auth.requiredField');
-    if (!city.trim()) nextErrors.city = t('auth.requiredField');
-    if (!state.trim()) nextErrors.state = t('auth.requiredField');
+    const req = (labelKey: string) => `${t(labelKey)}: ${t('auth.requiredField')}`;
+    if (!displayName.trim()) nextErrors.displayName = req('onboarding.displayName');
+    if (!dob) nextErrors.dob = req('onboarding.dob');
+    if (!city.trim()) nextErrors.city = req('onboarding.city');
+    if (!state.trim()) nextErrors.state = req('onboarding.state');
 
     if (Object.keys(nextErrors).length > 0) {
       setErrors(nextErrors);
@@ -176,10 +177,11 @@ export default function JoinSellerPage() {
     e.preventDefault();
     const token = window.localStorage.getItem('divyang_token');
     const nextErrors: Record<string, string> = {};
-    if (!displayName.trim()) nextErrors.displayName = t('auth.requiredField');
-    if (!dob) nextErrors.dob = t('auth.requiredField');
-    if (!city.trim()) nextErrors.city = t('auth.requiredField');
-    if (!state.trim()) nextErrors.state = t('auth.requiredField');
+    const req = (labelKey: string) => `${t(labelKey)}: ${t('auth.requiredField')}`;
+    if (!displayName.trim()) nextErrors.displayName = req('onboarding.displayName');
+    if (!dob) nextErrors.dob = req('onboarding.dob');
+    if (!city.trim()) nextErrors.city = req('onboarding.city');
+    if (!state.trim()) nextErrors.state = req('onboarding.state');
     if (!email.trim() && !mobile.trim()) {
       nextErrors.contact = t('onboarding.contactRequired');
     }
@@ -187,8 +189,8 @@ export default function JoinSellerPage() {
       nextErrors.manager = 'Manager name, relationship, and mobile are required.';
     }
     if (!token) {
-      if (!consentAccount) nextErrors.consentAccount = t('auth.requiredField');
-      if (!captchaAnswer.trim()) nextErrors.captchaAnswer = t('auth.requiredField');
+      if (!consentAccount) nextErrors.consentAccount = req('onboarding.consentAccount');
+      if (!captchaAnswer.trim()) nextErrors.captchaAnswer = `Security check: ${t('auth.requiredField')}`;
     }
 
     if (Object.keys(nextErrors).length > 0) {

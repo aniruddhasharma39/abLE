@@ -20,7 +20,7 @@ export default function LoginPage() {
   const handleRequestOtp = async (target: string, purpose: 'LOGIN' | 'REGISTER') => {
     setMessage('');
     if (!target.trim()) {
-      setMessage(t('auth.requiredField'));
+      setMessage(t('onboarding.contactRequired'));
       return;
     }
     try {

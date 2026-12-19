@@ -61,15 +61,16 @@ export default function JoinBuyerPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const nextErrors: Record<string, string> = {};
-    if (!displayName.trim()) nextErrors.displayName = t('auth.requiredField');
+    const req = (labelKey: string) => `${t(labelKey)}: ${t('auth.requiredField')}`;
+    if (!displayName.trim()) nextErrors.displayName = req('onboarding.displayName');
     if (!email.trim() && !mobile.trim()) {
       nextErrors.contact = t('onboarding.contactRequired');
     }
-    if (!city.trim()) nextErrors.city = t('auth.requiredField');
-    if (!state.trim()) nextErrors.state = t('auth.requiredField');
-    if (buyerType === 'CORPORATE' && !orgName.trim()) nextErrors.orgName = t('auth.requiredField');
-    if (!consentAccount) nextErrors.consentAccount = t('auth.requiredField');
-    if (!captchaAnswer.trim()) nextErrors.captchaAnswer = t('auth.requiredField');
+    if (!city.trim()) nextErrors.city = req('onboarding.city');
+    if (!state.trim()) nextErrors.state = req('onboarding.state');
+    if (buyerType === 'CORPORATE' && !orgName.trim()) nextErrors.orgName = req('onboarding.orgName');
+    if (!consentAccount) nextErrors.consentAccount = req('onboarding.consentAccount');
+    if (!captchaAnswer.trim()) nextErrors.captchaAnswer = `Security check: ${t('auth.requiredField')}`;
 
     if (Object.keys(nextErrors).length > 0) {
       setErrors(nextErrors);
