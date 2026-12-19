@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { apiFetch } from '../api/client';
 
@@ -115,8 +115,16 @@ export default function JoinBuyerPage() {
   };
 
   return (
-    <section aria-labelledby="buyer-heading">
-      <h1 id="buyer-heading">{t('onboarding.buyerHeading')}</h1>
+    <section aria-labelledby="buyer-heading" className="auth-page-shell">
+      <div className="auth-page-topbar">
+        <Link to="/join" className="btn sec btn-sm">
+          ← Back
+        </Link>
+        <Link to="/join/seller" className="muted auth-switch-link">
+          Join as Seller instead
+        </Link>
+      </div>
+      <h1 id="buyer-heading" className="auth-page-title">{t('onboarding.buyerHeading')}</h1>
       {Object.keys(errors).length > 0 && (
         <div ref={errorSummaryRef} tabIndex={-1} className="error-summary" role="alert">
           <h2>{t('auth.errorSummaryHeading')}</h2>

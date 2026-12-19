@@ -2123,3 +2123,31 @@ footer.solid-footer::before {
     scroll-behavior: auto !important;
   }
 }
+
+.auth-page-shell {
+  max-width: 560px;
+  margin: 0 auto;
+}
+
+.auth-page-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.auth-page-title {
+  font-size: clamp(1.5rem, 2.5vw, 2rem);
+  margin: 0 0 12px;
+}
+
+.auth-switch-link {
+  font-size: 0.9rem;
+  text-decoration: underline;
+}
+
+.btn-sm {
+  padding: 6px 14px;
+  font-size: 0.875rem;
+}

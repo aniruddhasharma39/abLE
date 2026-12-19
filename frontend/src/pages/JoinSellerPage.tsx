@@ -257,8 +257,16 @@ export default function JoinSellerPage() {
   };
 
   return (
-    <section aria-labelledby="seller-heading">
-      <h1 id="seller-heading">{t('onboarding.sellerHeading')}</h1>
+    <section aria-labelledby="seller-heading" className="auth-page-shell">
+      <div className="auth-page-topbar">
+        <Link to="/join" className="btn sec btn-sm">
+          ← Back
+        </Link>
+        <Link to="/join/buyer" className="muted auth-switch-link">
+          Join as Buyer instead
+        </Link>
+      </div>
+      <h1 id="seller-heading" className="auth-page-title">{t('onboarding.sellerHeading')}</h1>
       <p>
         {t('onboarding.stepProgress', { step })} — {t('onboarding.statusLabel')}: <strong>{verificationState}</strong>
       </p>
