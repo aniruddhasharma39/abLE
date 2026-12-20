@@ -92,13 +92,23 @@ export default function AdminAnalyticsPage() {
   return (
     <section aria-labelledby="analytics-heading">
       <AdminNav />
-      <h1 id="analytics-heading">{t('mod.analyticsHeading')}</h1>
 
-      <div className="nav-links" style={{ marginBottom: '16px' }}>
-        <div>
-          <label htmlFor="analytics-range-select">{t('mod.rangeLabel')}</label>
+      <div className="admin-page-head">
+        <h1 id="analytics-heading" className="admin-page-title">
+          <span>{t('mod.analyticsHeading')}</span>
+          <span className="status-pill success">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+            </svg>
+            PII-Free
+          </span>
+        </h1>
+
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center' }}>
           <select
             id="analytics-range-select"
+            aria-label={t('mod.rangeLabel')}
+            style={{ minHeight: '40px', padding: '0 12px', borderRadius: '8px', border: '1px solid var(--line)', background: 'var(--card)' }}
             value={range}
             onChange={(e) => setRange(e.target.value as '7d' | '30d' | '90d')}
           >
@@ -106,79 +116,102 @@ export default function AdminAnalyticsPage() {
             <option value="30d">30 days</option>
             <option value="90d">90 days</option>
           </select>
+
+          <button
+            type="button"
+            className="btn sec"
+            onClick={() => setViewMode((m) => (m === 'chart' ? 'table' : 'chart'))}
+            aria-pressed={viewMode === 'table'}
+          >
+            {viewMode === 'chart' ? t('mod.tableModeBtn') : t('mod.chartModeBtn')}
+          </button>
+
+          <button type="button" className="btn" onClick={() => void handleExportCsv()}>
+            {t('mod.exportCsvBtn')}
+          </button>
         </div>
-
-        <button
-          type="button"
-          onClick={() => setViewMode((m) => (m === 'chart' ? 'table' : 'chart'))}
-          aria-pressed={viewMode === 'table'}
-        >
-          {viewMode === 'chart' ? t('mod.tableModeBtn') : t('mod.chartModeBtn')}
-        </button>
-
-        <button type="button" onClick={() => void handleExportCsv()}>
-          {t('mod.exportCsvBtn')}
-        </button>
       </div>
 
-      {errorMsg && <p role="alert">{errorMsg}</p>}
+      {errorMsg && (
+        <div className="error-summary" role="alert">
+          <p style={{ margin: 0 }}>{errorMsg}</p>
+        </div>
+      )}
 
       {data && (
         <>
-          <div className="card-grid" style={{ marginBottom: '20px' }}>
-            <article className="card">
+          <div className="analytics-kpi-grid">
+            <article className="analytics-kpi-card">
               <h2>UDID Turnaround</h2>
-              <p>Median: {data.udidTurnaround.medianWorkingHours}h</p>
-              <p>P90: {data.udidTurnaround.p90WorkingHours}h</p>
-              <p>Decisions: {data.udidTurnaround.decidedCount}</p>
+              <span className="analytics-kpi-primary">Median: {data.udidTurnaround.medianWorkingHours}h</span>
+              <div className="analytics-kpi-row">
+                <span>P90: <strong>{data.udidTurnaround.p90WorkingHours}h</strong></span>
+                <span>Decisions: <strong>{data.udidTurnaround.decidedCount}</strong></span>
+              </div>
             </article>
-            <article className="card">
-              <h2>Inquiry Funnel</h2>
-              <p>Total: {data.inquiries.total}</p>
-              <p>Accepted: {data.inquiries.accepted} | Declined: {data.inquiries.declined} | Expired: {data.inquiries.expired}</p>
-              <p>Acceptance Rate: {data.inquiries.acceptanceRatePct}%</p>
+
+            <article className="analytics-kpi-card">
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
+                <h2>Inquiry Funnel</h2>
+                <span className="status-pill info">{data.inquiries.acceptanceRatePct}% accepted</span>
+              </div>
+              <span className="analytics-kpi-primary">Total: {data.inquiries.total}</span>
+              <div className="analytics-kpi-row">
+                <span>Accepted: <strong>{data.inquiries.accepted}</strong></span>
+                <span>Declined: <strong>{data.inquiries.declined}</strong></span>
+                <span>Expired: <strong>{data.inquiries.expired}</strong></span>
+              </div>
             </article>
-            <article className="card">
-              <h2>Moderation SLA</h2>
-              <p>Open Reports: {data.moderation.openReports} (P1: {data.moderation.p1Open}, P2: {data.moderation.p2Open})</p>
-              <p>Avg First Response: {data.moderation.avgFirstResponseHours}h</p>
-              <p>SLA Breaches: {data.moderation.slaBreachCount}</p>
+
+            <article className="analytics-kpi-card">
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
+                <h2>Moderation SLA</h2>
+                <span className={`status-pill ${data.moderation.slaBreachCount > 0 ? 'danger' : 'success'}`}>
+                  SLA Breaches: {data.moderation.slaBreachCount}
+                </span>
+              </div>
+              <span className="analytics-kpi-primary">Open: {data.moderation.openReports}</span>
+              <div className="analytics-kpi-row">
+                <span>P1: <strong>{data.moderation.p1Open}</strong></span>
+                <span>P2: <strong>{data.moderation.p2Open}</strong></span>
+                <span>Avg Response: <strong>{data.moderation.avgFirstResponseHours}h</strong></span>
+              </div>
             </article>
           </div>
 
           {viewMode === 'chart' ? (
-            <section aria-labelledby="cat-chart-heading" className="card">
-              <h2 id="cat-chart-heading">Active Listings by Category (Visual Bar Chart)</h2>
-              <ul style={{ listStyle: 'none', padding: 0 }}>
+            <section aria-labelledby="cat-chart-heading" className="analytics-chart-card">
+              <div className="analytics-chart-head">
+                <h2 id="cat-chart-heading">Active Listings by Category</h2>
+                <div className="analytics-legend" aria-hidden="true">
+                  <span><i className="legend-dot product" />PRODUCT</span>
+                  <span><i className="legend-dot service" />SERVICE</span>
+                </div>
+              </div>
+              <ul className="analytics-bar-list">
                 {data.listingsByCategory.map((c) => {
                   const pct = Math.round((c.count / maxCategoryCount) * 100);
+                  const isService = c.type === 'SERVICE';
                   return (
-                    <li key={c.categoryId} style={{ marginBottom: '10px' }}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                        <span>
-                          {c.nameEn} ({c.type})
+                    <li key={c.categoryId}>
+                      <div className="analytics-bar-meta">
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
+                          <span>{c.nameEn}</span>
+                          <span className={`status-pill ${isService ? 'warning' : 'info'}`}>{c.type}</span>
                         </span>
-                        <strong>{c.count}</strong>
+                        <strong style={{ fontVariantNumeric: 'tabular-nums' }}>{c.count}</strong>
                       </div>
                       <div
+                        className="analytics-bar-track"
                         role="progressbar"
                         aria-valuenow={c.count}
                         aria-valuemin={0}
                         aria-valuemax={maxCategoryCount}
                         aria-label={`${c.nameEn}: ${c.count}`}
-                        style={{
-                          height: '12px',
-                          background: '#e2e8f0',
-                          borderRadius: '4px',
-                          overflow: 'hidden',
-                        }}
                       >
                         <div
-                          style={{
-                            width: `${pct}%`,
-                            height: '100%',
-                            background: '#0f172a',
-                          }}
+                          className={`analytics-bar-fill ${isService ? 'service' : 'product'}`}
+                          style={{ width: `${pct}%` }}
                         />
                       </div>
                     </li>
@@ -187,46 +220,53 @@ export default function AdminAnalyticsPage() {
               </ul>
             </section>
           ) : (
-            <section aria-labelledby="cat-table-heading" className="card">
-              <h2 id="cat-table-heading">Analytics Data Tables (Accessible View)</h2>
-              <table style={{ width: '100%', borderCollapse: 'collapse', marginBottom: '16px' }}>
-                <caption>Active Listings by Category</caption>
-                <thead>
-                  <tr>
-                    <th scope="col">Category</th>
-                    <th scope="col">Type</th>
-                    <th scope="col">Active Count</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {data.listingsByCategory.map((c) => (
-                    <tr key={c.categoryId} style={{ borderTop: '1px solid #cbd5e1' }}>
-                      <td>{c.nameEn}</td>
-                      <td>{c.type}</td>
-                      <td>{c.count}</td>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+              <div className="admin-table-wrap">
+                <table className="admin-table">
+                  <caption style={{ textAlign: 'left', padding: '14px 16px', fontWeight: 700, color: 'var(--ink)' }}>
+                    Active Listings by Category
+                  </caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">Category</th>
+                      <th scope="col">Type</th>
+                      <th scope="col">Active Count</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody>
+                    {data.listingsByCategory.map((c) => (
+                      <tr key={c.categoryId}>
+                        <td><strong>{c.nameEn}</strong></td>
+                        <td><span className={`status-pill ${c.type === 'SERVICE' ? 'warning' : 'info'}`}>{c.type}</span></td>
+                        <td><strong style={{ fontVariantNumeric: 'tabular-nums' }}>{c.count}</strong></td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
 
-              <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-                <caption>Sellers by Verification State</caption>
-                <thead>
-                  <tr>
-                    <th scope="col">Verification State</th>
-                    <th scope="col">Seller Count</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {data.sellersByVerificationState.map((s) => (
-                    <tr key={s.state} style={{ borderTop: '1px solid #cbd5e1' }}>
-                      <td>{s.state}</td>
-                      <td>{s.count}</td>
+              <div className="admin-table-wrap">
+                <table className="admin-table">
+                  <caption style={{ textAlign: 'left', padding: '14px 16px', fontWeight: 700, color: 'var(--ink)' }}>
+                    Sellers by Verification State
+                  </caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">Verification State</th>
+                      <th scope="col">Seller Count</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </section>
+                  </thead>
+                  <tbody>
+                    {data.sellersByVerificationState.map((s) => (
+                      <tr key={s.state}>
+                        <td><span className="status-pill neutral">{s.state}</span></td>
+                        <td><strong style={{ fontVariantNumeric: 'tabular-nums' }}>{s.count}</strong></td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
           )}
         </>
       )}

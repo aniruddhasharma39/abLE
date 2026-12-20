@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { apiFetch } from '../api/client';
@@ -269,14 +270,29 @@ export default function PublicSellerProfilePage() {
           {profile.canViewContact ? (
             <div style={{ marginTop: '10px' }}>
               {!contactInfo ? (
-                <button type="button" className="btn o" style={{ width: '100%' }} onClick={handleRevealContact}>
+                <button type="button" className="btn sec" style={{ width: '100%' }} onClick={handleRevealContact}>
                   {t('publicProfile.revealContact')}
                 </button>
               ) : (
-                <div style={{ marginTop: '8px' }}>
-                  {contactInfo.phone && <p>{t('profile.contactPhone')}: {contactInfo.phone}</p>}
-                  {contactInfo.email && <p>{t('profile.contactEmail')}: {contactInfo.email}</p>}
-                  {contactInfo.whatsapp && <p>{t('profile.contactWhatsapp')}: {contactInfo.whatsapp}</p>}
+                <div className="contact-info-box">
+                  {contactInfo.phone && (
+                    <div className="contact-info-row">
+                      <span>{t('profile.contactPhone')}</span>
+                      <strong>{contactInfo.phone}</strong>
+                    </div>
+                  )}
+                  {contactInfo.email && (
+                    <div className="contact-info-row">
+                      <span>{t('profile.contactEmail')}</span>
+                      <strong className="contact-break">{contactInfo.email}</strong>
+                    </div>
+                  )}
+                  {contactInfo.whatsapp && (
+                    <div className="contact-info-row">
+                      <span>{t('profile.contactWhatsapp')}</span>
+                      <strong>{contactInfo.whatsapp}</strong>
+                    </div>
+                  )}
                 </div>
               )}
               {contactError && <p role="alert" className="field-error">{contactError}</p>}
@@ -284,7 +300,7 @@ export default function PublicSellerProfilePage() {
           ) : (
             <p className="m">{t('publicProfile.contactGatedNote')}</p>
           )}
-          <div style={{ marginTop: '12px' }}>
+          <div style={{ marginTop: '12px', paddingTop: '10px', borderTop: '1px solid var(--line)' }}>
             <ReportButton targetType="PROFILE" targetId={profile.sellerId} />
           </div>
         </aside>
@@ -381,33 +397,43 @@ export default function PublicSellerProfilePage() {
         </div>
       </div>
 
-      {inquiryModalOpen && (
-        <div
-          className="sheet"
-          role="dialog"
-          aria-modal="true"
-          aria-label={t('inquiries.formHeading')}
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setInquiryModalOpen(false);
-          }}
-        >
-          <div className="sheet-panel" ref={sheetPanelRef}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
-              <h2 style={{ margin: 0 }}>{t('inquiries.formHeading')}</h2>
-              <button type="button" className="chip" onClick={() => setInquiryModalOpen(false)}>
-                {t('mod.cancel')}
-              </button>
+      {inquiryModalOpen &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            className="admin-modal-backdrop"
+            role="dialog"
+            aria-modal="true"
+            aria-label={t('inquiries.formHeading')}
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setInquiryModalOpen(false);
+            }}
+          >
+            <div className="admin-modal inquiry-modal-panel" ref={sheetPanelRef}>
+              <div className="admin-modal-head">
+                <h2>{t('inquiries.formHeading')}</h2>
+                <button
+                  type="button"
+                  className="ib"
+                  aria-label={t('mod.cancel')}
+                  onClick={() => setInquiryModalOpen(false)}
+                >
+                  ✕
+                </button>
+              </div>
+              <InquiryForm
+                embedded
+                hideHeading
+                sellerId={profile.sellerId}
+                onSubmitted={() => {
+                  setInquiryModalOpen(false);
+                  showToast(t('inquiries.submittedSuccess'));
+                }}
+              />
             </div>
-            <InquiryForm
-              sellerId={profile.sellerId}
-              onSubmitted={() => {
-                setInquiryModalOpen(false);
-                showToast(t('inquiries.submittedSuccess'));
-              }}
-            />
-          </div>
-        </div>
-      )}
+          </div>,
+          document.body,
+        )}
     </section>
   );
 }

@@ -168,39 +168,38 @@ export default function AdminUsersPage() {
   return (
     <section aria-labelledby="admin-users-heading">
       <AdminNav />
-      <h1 id="admin-users-heading">{t('mod.usersHeading')}</h1>
 
-      <div className="nav-links" style={{ marginBottom: '12px' }}>
-        <div>
+      <div className="admin-page-head">
+        <h1 id="admin-users-heading" className="admin-page-title">
+          <span>{t('mod.usersHeading')}</span>
+          <span className="status-pill neutral">{users.length} accounts</span>
+        </h1>
+      </div>
+
+      <div className="admin-toolbar-card">
+        <div className="field">
           <label htmlFor="users-search-q">{t('mod.searchUsersLabel')}</label>
           <input
             id="users-search-q"
             type="text"
+            placeholder="Search name, email, or city..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
           />
         </div>
-        <div>
+        <div className="field">
           <label htmlFor="users-role-filter">{t('mod.roleFilter')}</label>
-          <select
-            id="users-role-filter"
-            value={roleFilter}
-            onChange={(e) => setRoleFilter(e.target.value)}
-          >
-            <option value="ALL">ALL</option>
+          <select id="users-role-filter" value={roleFilter} onChange={(e) => setRoleFilter(e.target.value)}>
+            <option value="ALL">All Roles</option>
             <option value="BUYER">BUYER</option>
             <option value="SELLER">SELLER</option>
             <option value="ADMIN">ADMIN</option>
           </select>
         </div>
-        <div>
+        <div className="field">
           <label htmlFor="users-status-filter">{t('mod.statusFilter')}</label>
-          <select
-            id="users-status-filter"
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
-          >
-            <option value="ALL">ALL</option>
+          <select id="users-status-filter" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
+            <option value="ALL">All Statuses</option>
             <option value="ACTIVE">ACTIVE</option>
             <option value="SUSPENDED">SUSPENDED</option>
             <option value="REMOVED">REMOVED</option>
@@ -208,129 +207,165 @@ export default function AdminUsersPage() {
         </div>
       </div>
 
-      <div className="card" style={{ marginBottom: '16px' }}>
-        <h2>
-          {t('mod.bulkActionLabel')} ({selectedList.length} selected)
-        </h2>
-        <div className="form-group">
-          <label htmlFor="bulk-reason-input">{t('mod.reasonInputLabel')}</label>
-          <input
-            id="bulk-reason-input"
-            type="text"
-            value={bulkReason}
-            onChange={(e) => setBulkReason(e.target.value)}
-          />
+      <div className={`admin-bulk-bar${selectedList.length > 0 ? ' has-selection' : ''}`}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
+          <strong style={{ fontSize: '0.88rem' }}>
+            {t('mod.bulkActionLabel')} ({selectedList.length} selected)
+          </strong>
         </div>
-        <div className="nav-links">
-          <label htmlFor="bulk-action-select">{t('mod.actionSelectLabel')}</label>
+        <div className="admin-bulk-controls">
           <select
             id="bulk-action-select"
+            aria-label={t('mod.actionSelectLabel')}
+            style={{ minHeight: '40px' }}
             value={bulkAction}
-            onChange={(e) =>
-              setBulkAction(e.target.value as 'SUSPEND' | 'REINSTATE' | 'REMOVE')
-            }
+            onChange={(e) => setBulkAction(e.target.value as 'SUSPEND' | 'REINSTATE' | 'REMOVE')}
           >
             <option value="SUSPEND">SUSPEND</option>
             <option value="REINSTATE">REINSTATE</option>
             <option value="REMOVE">REMOVE</option>
           </select>
-          <label>
+          <input
+            id="bulk-reason-input"
+            type="text"
+            aria-label={t('mod.reasonInputLabel')}
+            placeholder="Mandatory moderation reason"
+            style={{ flex: '1 1 220px', minHeight: '40px' }}
+            value={bulkReason}
+            onChange={(e) => setBulkReason(e.target.value)}
+          />
+          <label className="filter-pill-toggle">
             <input
               type="checkbox"
               checked={bulkConfirmed}
               onChange={(e) => setBulkConfirmed(e.target.checked)}
-            />{' '}
-            {t('mod.bulkConfirmLabel')}
+            />
+            <span>{t('mod.bulkConfirmLabel')}</span>
           </label>
-          <button type="button" onClick={() => void handleBulkSubmit()}>
+          <button type="button" className="btn" onClick={() => void handleBulkSubmit()}>
             {t('mod.bulkExecuteBtn')}
           </button>
         </div>
       </div>
 
       <div aria-live="polite">
-        {feedback && <p role="status">{feedback}</p>}
-        {errorMsg && <p role="alert">{errorMsg}</p>}
+        {feedback && <div className="status-banner" role="status">{feedback}</div>}
+        {errorMsg && <div className="error-summary" role="alert">{errorMsg}</div>}
       </div>
 
       <div
+        className="admin-table-wrap"
         role="region"
         aria-label={`${t('mod.usersHeading')} — ${t('nav.adminUsers')}`}
         tabIndex={0}
-        style={{ overflowX: 'auto' }}
       >
-        <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+        <table className="admin-table">
           <thead>
             <tr>
-              <th scope="col">Select</th>
-              <th scope="col">Name</th>
+              <th scope="col" style={{ width: '44px' }}>Select</th>
+              <th scope="col" className="sticky-col">Name</th>
               <th scope="col">Role</th>
               <th scope="col">Status</th>
               <th scope="col">Seller State</th>
               <th scope="col">Location</th>
-              <th scope="col">Actions</th>
+              <th scope="col" style={{ textAlign: 'right' }}>Actions</th>
             </tr>
           </thead>
           <tbody>
-            {users.map((u) => (
-              <tr key={u.userId} style={{ borderTop: '1px solid #cbd5e1' }}>
-                <td>
-                  <input
-                    type="checkbox"
-                    aria-label={`Select ${u.displayName}`}
-                    checked={Boolean(selectedIds[u.userId])}
-                    onChange={(e) =>
-                      setSelectedIds((prev) => ({
-                        ...prev,
-                        [u.userId]: e.target.checked,
-                      }))
-                    }
-                  />
-                </td>
-                <td>{u.displayName}</td>
-                <td>{u.adminScope ? `${u.role} (${u.adminScope})` : u.role}</td>
-                <td>{u.accountStatus}</td>
-                <td>{u.verificationState ?? '-'}</td>
-                <td>{[u.city, u.state].filter(Boolean).join(', ') || '-'}</td>
-                <td className="nav-links">
-                  <button type="button" onClick={() => void handleViewHistory(u.userId)}>
-                    {t('mod.viewHistoryBtn')} ({u.historyCount})
-                  </button>
-                  {u.accountStatus === 'ACTIVE' ? (
-                    <button
-                      type="button"
-                      onClick={() => void handleSingleStatus(u.userId, 'SUSPEND')}
-                    >
-                      Suspend
-                    </button>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => void handleSingleStatus(u.userId, 'REINSTATE')}
-                    >
-                      Reinstate
-                    </button>
-                  )}
-                </td>
-              </tr>
-            ))}
+            {users.map((u) => {
+              const roleTone = u.role === 'ADMIN' ? 'warning' : u.role === 'SELLER' ? 'info' : 'neutral';
+              const statusTone = u.accountStatus === 'ACTIVE' ? 'success' : 'danger';
+              const sellerTone =
+                u.verificationState === 'APPROVED'
+                  ? 'success'
+                  : u.verificationState === 'PENDING_VERIFICATION'
+                    ? 'warning'
+                    : u.verificationState === 'REJECTED' || u.verificationState === 'SUSPENDED' || u.verificationState === 'UDID_EXPIRED'
+                      ? 'danger'
+                      : 'neutral';
+              return (
+                <tr key={u.userId}>
+                  <td>
+                    <input
+                      type="checkbox"
+                      aria-label={`Select ${u.displayName}`}
+                      checked={Boolean(selectedIds[u.userId])}
+                      onChange={(e) =>
+                        setSelectedIds((prev) => ({
+                          ...prev,
+                          [u.userId]: e.target.checked,
+                        }))
+                      }
+                    />
+                  </td>
+                  <td className="sticky-col"><strong>{u.displayName}</strong></td>
+                  <td>
+                    <span className={`status-pill ${roleTone}`}>
+                      {u.adminScope ? `${u.role} · ${u.adminScope}` : u.role}
+                    </span>
+                  </td>
+                  <td>
+                    <span className={`status-pill ${statusTone}`}>
+                      <i className="status-dot" aria-hidden="true" />
+                      {u.accountStatus}
+                    </span>
+                  </td>
+                  <td>
+                    {u.verificationState ? (
+                      <span className={`status-pill ${sellerTone}`}>{u.verificationState}</span>
+                    ) : (
+                      <span style={{ color: 'var(--mute)' }}>—</span>
+                    )}
+                  </td>
+                  <td style={{ color: 'var(--body)' }}>{[u.city, u.state].filter(Boolean).join(', ') || '—'}</td>
+                  <td>
+                    <div className="admin-table-actions">
+                      <button type="button" className="btn-ghost" onClick={() => void handleViewHistory(u.userId)}>
+                        {t('mod.viewHistoryBtn')} ({u.historyCount})
+                      </button>
+                      {u.accountStatus === 'ACTIVE' ? (
+                        <button
+                          type="button"
+                          className="btn-danger-outline"
+                          onClick={() => void handleSingleStatus(u.userId, 'SUSPEND')}
+                        >
+                          Suspend
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          className="btn sec"
+                          onClick={() => void handleSingleStatus(u.userId, 'REINSTATE')}
+                        >
+                          Reinstate
+                        </button>
+                      )}
+                    </div>
+                  </td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       </div>
 
       {historyData && (
-        <section aria-labelledby="user-history-heading" className="card" style={{ marginTop: '20px' }}>
-          <h2 id="user-history-heading">
-            Moderation History: {historyData.user.displayName} ({historyData.user.accountStatus})
-          </h2>
+        <section aria-labelledby="user-history-heading" className="admin-cat-form-card" style={{ marginTop: '20px' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
+            <h2 id="user-history-heading" style={{ margin: 0, fontSize: '1.1rem' }}>
+              Moderation History: {historyData.user.displayName} ({historyData.user.accountStatus})
+            </h2>
+            <button type="button" className="btn-ghost" onClick={() => setHistoryData(null)}>
+              Close
+            </button>
+          </div>
           {historyData.history.length === 0 ? (
-            <p>No moderation actions recorded for this user.</p>
+            <p style={{ margin: 0, color: 'var(--mute)' }}>No moderation actions recorded for this user.</p>
           ) : (
-            <ul>
+            <ul className="legal-list" style={{ marginTop: 0 }}>
               {historyData.history.map((h) => (
                 <li key={h.historyId}>
-                  <strong>{h.action}</strong> — {h.reason} ({new Date(h.createdAt).toLocaleString()} by{' '}
-                  {h.adminName})
+                  <strong>{h.action}</strong> — {h.reason} ({new Date(h.createdAt).toLocaleString()} by {h.adminName})
                 </li>
               ))}
             </ul>

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { apiFetch } from '../api/client';
 import { AdminNav } from '../components/AdminNav';
@@ -47,6 +48,7 @@ export default function AdminVerificationsPage() {
   const [reviewerFilter, setReviewerFilter] = useState('');
   const [reasonCode, setReasonCode] = useState('BLURRY_DOC');
   const [note, setNote] = useState('');
+  const [rejectTarget, setRejectTarget] = useState<QueueItem | null>(null);
   const [message, setMessage] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
   const [filtersOpen, setFiltersOpen] = useState(false);
@@ -85,12 +87,20 @@ export default function AdminVerificationsPage() {
       await apiFetch(`/admin/verifications/${item.verification_id}/decision`, {
         method: 'POST',
         headers: { Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ decision, reasonCode, note: note.trim() }),
+        body: JSON.stringify({
+          decision,
+          reasonCode: decision === 'REJECT' ? reasonCode : 'APPROVED',
+          note: decision === 'REJECT' ? note.trim() : '',
+        }),
       });
       setItems((prev) => prev.filter((i) => i.verification_id !== item.verification_id));
       const msg = decision === 'APPROVE' ? `${item.display_name} approved` : `${item.display_name} rejected`;
       setMessage(msg);
       showToast(msg);
+      if (decision === 'REJECT') {
+        setRejectTarget(null);
+        setNote('');
+      }
     } catch (err) {
       const errMsg = err instanceof Error ? err.message : 'Decision failed';
       setErrorMsg(errMsg);
@@ -129,15 +139,23 @@ export default function AdminVerificationsPage() {
     }
   };
 
+  const noteLen = note.trim().length;
+
   return (
     <section aria-labelledby="admin-verif-heading">
       <AdminNav />
 
-      <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
-        <h1 id="admin-verif-heading" style={{ fontSize: 'clamp(1.8rem, 4vw, 2.4rem)' }}>
-          {t('udid.adminHeading')}
+      <div className="admin-page-head">
+        <h1 id="admin-verif-heading" className="admin-page-title">
+          <span>{t('udid.adminHeading')}</span>
+          <span className="admin-console-badge">Admin Console</span>
         </h1>
-        <button type="button" className="chip filter-toggle-btn" aria-expanded={filtersOpen} onClick={() => setFiltersOpen((p) => !p)}>
+        <button
+          type="button"
+          className="btn sec"
+          aria-expanded={filtersOpen}
+          onClick={() => setFiltersOpen((p) => !p)}
+        >
           <FilterSlidersIcon />
           <SortArrowsIcon />
           <span>{t('search.toggleFilters')}</span>
@@ -145,7 +163,7 @@ export default function AdminVerificationsPage() {
         </button>
       </div>
 
-      <div className="chips" role="group" aria-label={t('udid.adminHeading')}>
+      <div className="admin-tabs-bar" role="group" aria-label={t('udid.adminHeading')}>
         {(
           [
             { value: 'SUBMITTED', label: 'Pending Review' },
@@ -157,29 +175,30 @@ export default function AdminVerificationsPage() {
           <button
             key={tab.value}
             type="button"
-            className="chip"
+            className="admin-tab-btn"
             aria-pressed={stateFilter === tab.value}
             onClick={() => setStateFilter(tab.value)}
           >
-            {tab.label}
+            <span>{tab.label}</span>
+            {stateFilter === tab.value && <span className="admin-tab-count">{items.length}</span>}
           </button>
         ))}
       </div>
 
       {errorMsg && (
         <div className="error-summary" role="alert">
-          <p>{errorMsg}</p>
+          <p style={{ margin: 0 }}>{errorMsg}</p>
         </div>
       )}
       {message && (
         <div className="status-banner" role="status">
-          <p>{message}</p>
+          <p style={{ margin: 0 }}>{message}</p>
         </div>
       )}
 
       {filtersOpen && (
-        <div className="filter-drawer">
-          <div className="filter-grid">
+        <div className="search-filter-card" style={{ marginBottom: '20px', marginTop: 0 }}>
+          <div className="search-filter-grid">
             <div className="field">
               <label htmlFor="filter-verif-status">Verification Status</label>
               <select id="filter-verif-status" value={stateFilter} onChange={(e) => setStateFilter(e.target.value)}>
@@ -223,92 +242,161 @@ export default function AdminVerificationsPage() {
         </div>
       )}
 
-      <div className="form-card" style={{ marginBottom: '20px', maxWidth: '100%' }}>
-        <div className="filter-grid">
-          <div className="field">
-            <label htmlFor="admin-reason">{t('udid.reasonCode')}</label>
-            <select id="admin-reason" value={reasonCode} onChange={(e) => setReasonCode(e.target.value)}>
-              {REASON_PRESETS.map((preset) => (
-                <option key={preset} value={preset}>
-                  {preset}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="field">
-            <label htmlFor="admin-note">{t('udid.noteLabel')}</label>
-            <input
-              id="admin-note"
-              type="text"
-              placeholder={t('admin.rejectNoteHint')}
-              value={note}
-              onChange={(e) => setNote(e.target.value)}
-            />
-          </div>
-        </div>
-      </div>
-
-      <p className="m" style={{ marginBottom: '12px' }}>
-        {items.length} {stateFilter === 'SUBMITTED' ? 'waiting' : 'records'}
-      </p>
-
       {items.length === 0 ? (
-        <p className="m">All caught up.</p>
+        <div className="admin-empty-state">
+          <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
+            <path d="m9 11 3 3L22 4" />
+          </svg>
+          <strong>All caught up</strong>
+          <span style={{ fontSize: '0.88rem' }}>No seller verification records match the current filter.</span>
+        </div>
       ) : (
-        items.map((item) => {
-          const preview = docPreviews[item.verification_id];
-          const locationText = [item.city, item.state].filter(Boolean).join(', ');
-          return (
-            <article key={item.verification_id} className="q">
-              <div style={{ minWidth: 0, flex: '1 1 260px' }}>
-                <div className="inq-meta-pills" style={{ marginBottom: '4px' }}>
-                  <span className="badge">{item.status}</span>
-                  {item.seller_state && <span className="badge">{item.seller_state}</span>}
-                  {item.duplicate_flagged && <span className="badge">DUPLICATE UDID</span>}
-                  {item.overdue && <span className="badge">{t('udid.overdue')}</span>}
-                  {item.escalated && <span className="badge">{t('udid.escalated')}</span>}
-                </div>
-                <h2 style={{ fontSize: '1.08rem', margin: 0 }}>{item.display_name}</h2>
-                {item.headline && <p className="muted" style={{ margin: '2px 0' }}>{item.headline}</p>}
-                <small className="m" style={{ display: 'block', marginTop: '4px' }}>
-                  {item.document_type} · {item.validity_type}
-                  {item.masked_udid ? ` · ${item.masked_udid}` : ''}
-                  {locationText ? ` · ${locationText}` : ''}
-                  {item.email ? ` · ${item.email}` : ''}
-                  {item.mobile ? ` · ${item.mobile}` : ''}
-                </small>
-                {item.decision_reason_code && (
-                  <p className="muted" style={{ marginTop: '6px' }}>
-                    {item.decision_reason_code}
-                    {item.decision_note ? ` — ${item.decision_note}` : ''}
-                  </p>
-                )}
-                {preview && (
-                  <div className="admin-doc-preview">
-                    <strong>{t('admin.docPreviewPrefix')}:</strong> {preview.note} (expires{' '}
-                    {new Date(preview.expiresAt).toLocaleTimeString()})
+        <div className="admin-queue-list">
+          {items.map((item) => {
+            const preview = docPreviews[item.verification_id];
+            const locationText = [item.city, item.state].filter(Boolean).join(', ');
+            const statusTone =
+              item.status === 'APPROVED' ? 'success' : item.status === 'REJECTED' ? 'danger' : 'warning';
+            return (
+              <article key={item.verification_id} className="admin-queue-card">
+                <div className="admin-queue-info">
+                  <div className="admin-queue-badges">
+                    <span className={`status-pill ${statusTone}`}>{item.status}</span>
+                    {item.seller_state && <span className="status-pill neutral">{item.seller_state}</span>}
+                    {item.overdue && <span className="status-pill danger">⚠ {t('udid.overdue')}</span>}
+                    {item.duplicate_flagged && <span className="status-pill warning">DUPLICATE UDID</span>}
+                    {item.escalated && <span className="status-pill danger">{t('udid.escalated')}</span>}
                   </div>
-                )}
-              </div>
-              <div className="q-actions">
-                <button type="button" className="btn sec" onClick={() => void handlePreviewDocument(item)}>
-                  {t('admin.previewDoc')}
-                </button>
-                {item.status === 'SUBMITTED' && (
-                  <>
-                    <button type="button" className="btn o" onClick={() => void handleDecision(item, 'REJECT')}>
-                      {t('udid.reject')}
-                    </button>
-                    <button type="button" className="btn" onClick={() => void handleDecision(item, 'APPROVE')}>
-                      {t('udid.approve')}
-                    </button>
-                  </>
-                )}
-              </div>
-            </article>
-          );
-        })
+                  <h2 className="admin-queue-name">{item.display_name}</h2>
+                  {item.headline && (
+                    <p style={{ margin: 0, fontSize: '0.88rem', color: 'var(--body)' }}>{item.headline}</p>
+                  )}
+                  <div className="admin-queue-meta">
+                    <span>{item.document_type} · {item.validity_type}</span>
+                    {item.masked_udid && <span>UDID: <strong>{item.masked_udid}</strong></span>}
+                    {locationText && <span>{locationText}</span>}
+                    {item.email && <span>{item.email}</span>}
+                    {item.mobile && <span>{item.mobile}</span>}
+                  </div>
+                  {item.decision_reason_code && (
+                    <p style={{ margin: '4px 0 0', fontSize: '0.84rem', color: 'var(--body)' }}>
+                      <strong>{item.decision_reason_code}</strong>
+                      {item.decision_note ? ` — ${item.decision_note}` : ''}
+                    </p>
+                  )}
+                  {preview && (
+                    <div className="admin-doc-preview">
+                      <strong>{t('admin.docPreviewPrefix')}:</strong> {preview.note} (expires{' '}
+                      {new Date(preview.expiresAt).toLocaleTimeString()})
+                    </div>
+                  )}
+                </div>
+
+                <div className="admin-queue-actions">
+                  <button type="button" className="btn sec" onClick={() => void handlePreviewDocument(item)}>
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+                      <circle cx="12" cy="12" r="3" />
+                    </svg>
+                    <span>{t('admin.previewDoc')}</span>
+                  </button>
+                  {item.status === 'SUBMITTED' && (
+                    <>
+                      <button
+                        type="button"
+                        className="btn-danger-outline"
+                        onClick={() => {
+                          setRejectTarget(item);
+                          setNote('');
+                          setReasonCode('BLURRY_DOC');
+                          setErrorMsg('');
+                        }}
+                      >
+                        {t('udid.reject')}
+                      </button>
+                      <button type="button" className="btn" onClick={() => void handleDecision(item, 'APPROVE')}>
+                        {t('udid.approve')}
+                      </button>
+                    </>
+                  )}
+                </div>
+              </article>
+            );
+          })}
+        </div>
       )}
+
+      {rejectTarget &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            className="admin-modal-backdrop"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="reject-modal-title"
+            onClick={() => setRejectTarget(null)}
+          >
+            <div className="admin-modal" onClick={(e) => e.stopPropagation()}>
+              <div className="admin-modal-head">
+                <div>
+                  <h2 id="reject-modal-title">Reject Verification</h2>
+                  <p style={{ margin: '4px 0 0', fontSize: '0.88rem', color: 'var(--body)' }}>
+                    Declining <strong>{rejectTarget.display_name}</strong>
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  className="ib"
+                  aria-label="Close modal"
+                  onClick={() => setRejectTarget(null)}
+                >
+                  ✕
+                </button>
+              </div>
+
+              <div className="field">
+                <label htmlFor="admin-reason">{t('udid.reasonCode')}</label>
+                <select id="admin-reason" value={reasonCode} onChange={(e) => setReasonCode(e.target.value)}>
+                  {REASON_PRESETS.map((preset) => (
+                    <option key={preset} value={preset}>
+                      {preset}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="field">
+                <label htmlFor="admin-note">{t('udid.noteLabel')}</label>
+                <textarea
+                  id="admin-note"
+                  rows={3}
+                  placeholder={t('admin.rejectNoteHint')}
+                  value={note}
+                  onChange={(e) => setNote(e.target.value)}
+                />
+                <span className={`char-counter${noteLen >= 20 ? ' is-valid' : ''}`}>
+                  {noteLen} / 20 min characters
+                </span>
+              </div>
+
+              <div className="admin-modal-footer">
+                <button type="button" className="btn sec" onClick={() => setRejectTarget(null)}>
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  className="btn-danger-outline"
+                  disabled={noteLen < 20}
+                  onClick={() => void handleDecision(rejectTarget, 'REJECT')}
+                >
+                  Confirm Rejection
+                </button>
+              </div>
+            </div>
+          </div>,
+          document.body,
+        )}
     </section>
   );
 }

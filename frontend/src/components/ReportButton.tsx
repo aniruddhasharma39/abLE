@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { apiFetch } from '../api/client';
 import { useToast } from './ToastContext';
@@ -65,63 +66,87 @@ export function ReportButton({ targetType, targetId }: ReportButtonProps) {
   };
 
   return (
-    <div style={{ marginTop: '12px' }}>
+    <div style={{ marginTop: '8px', textAlign: 'center' }}>
       <button
         type="button"
-        className="btn o"
-        style={{ width: '100%' }}
-        onClick={() => setOpen((prev) => !prev)}
+        className="report-subtle-btn"
+        onClick={() => setOpen(true)}
         aria-expanded={open}
       >
-        {t('mod.reportOpenBtn')}
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z" />
+          <line x1="4" y1="22" x2="4" y2="15" />
+        </svg>
+        <span>{t('mod.reportOpenBtn')}</span>
       </button>
 
       <div aria-live="polite">
-        {statusMessage && <p role="status">{statusMessage}</p>}
-        {errorMessage && <p role="alert">{errorMessage}</p>}
+        {statusMessage && <p role="status" style={{ fontSize: '0.84rem', marginTop: '6px' }}>{statusMessage}</p>}
+        {errorMessage && <p role="alert" className="field-error" style={{ marginTop: '6px' }}>{errorMessage}</p>}
       </div>
 
-      {open && (
-        <form
-          onSubmit={handleSubmit}
-          className="card"
-          style={{ marginTop: '8px', maxWidth: '480px' }}
-        >
-          <h3>{t('mod.reportHeading')}</h3>
-          <div className="form-group">
-            <label htmlFor={selectId}>{t('mod.reasonLabel')}</label>
-            <select
-              id={selectId}
-              value={reasonCode}
-              onChange={(e) => setReasonCode(e.target.value as (typeof REASON_CODES)[number])}
+      {open &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            className="admin-modal-backdrop"
+            role="dialog"
+            aria-modal="true"
+            aria-label={t('mod.reportHeading')}
+            onClick={() => setOpen(false)}
+          >
+            <form
+              onSubmit={handleSubmit}
+              className="admin-modal"
+              onClick={(e) => e.stopPropagation()}
             >
-              {REASON_CODES.map((code) => (
-                <option key={code} value={code}>
-                  {t(`mod.reasons.${code}`)}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="form-group">
-            <label htmlFor={noteId}>{t('mod.noteLabel')}</label>
-            <textarea
-              id={noteId}
-              rows={3}
-              maxLength={1000}
-              value={note}
-              onChange={(e) => setNote(e.target.value)}
-            />
-          </div>
-          <div className="nav-links">
-            <button type="submit" disabled={submitting}>
-              {t('mod.submitReport')}
-            </button>
-            <button type="button" onClick={() => setOpen(false)}>
-              {t('mod.cancel')}
-            </button>
-          </div>
-        </form>
-      )}
+              <div className="admin-modal-head">
+                <h2>{t('mod.reportHeading')}</h2>
+                <button
+                  type="button"
+                  className="ib"
+                  aria-label={t('mod.cancel')}
+                  onClick={() => setOpen(false)}
+                >
+                  ✕
+                </button>
+              </div>
+              <div className="field">
+                <label htmlFor={selectId}>{t('mod.reasonLabel')}</label>
+                <select
+                  id={selectId}
+                  value={reasonCode}
+                  onChange={(e) => setReasonCode(e.target.value as (typeof REASON_CODES)[number])}
+                >
+                  {REASON_CODES.map((code) => (
+                    <option key={code} value={code}>
+                      {t(`mod.reasons.${code}`)}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="field">
+                <label htmlFor={noteId}>{t('mod.noteLabel')}</label>
+                <textarea
+                  id={noteId}
+                  rows={3}
+                  value={note}
+                  onChange={(e) => setNote(e.target.value)}
+                  maxLength={500}
+                />
+              </div>
+              <div className="admin-modal-footer">
+                <button type="button" className="btn sec" onClick={() => setOpen(false)}>
+                  {t('mod.cancel')}
+                </button>
+                <button type="submit" className="btn" disabled={submitting}>
+                  {t('mod.reportSubmitBtn')}
+                </button>
+              </div>
+            </form>
+          </div>,
+          document.body,
+        )}
     </div>
   );
 }

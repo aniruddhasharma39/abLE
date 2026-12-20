@@ -188,18 +188,34 @@ export default function AdminModerationPage() {
   return (
     <section aria-labelledby="mod-heading">
       <AdminNav />
-      <h1 id="mod-heading" style={{ fontSize: 'clamp(1.8rem, 4vw, 2.4rem)', marginBottom: '12px' }}>
-        {t('mod.moderationHeading')}
-      </h1>
 
-      <div className="row" style={{ marginBottom: '16px' }}>
-        <span className="chip">P1 Open: {summary.openP1}</span>
-        <span className="chip">P2 Open: {summary.openP2}</span>
-        <span className="chip">Appealed: {summary.appealed}</span>
-        <span className="chip">SLA Breached: {summary.breached}</span>
+      <div className="admin-page-head">
+        <h1 id="mod-heading" className="admin-page-title">
+          <span>{t('mod.moderationHeading')}</span>
+          <span className="admin-console-badge">Operations</span>
+        </h1>
       </div>
 
-      <div className="filter-grid" style={{ marginBottom: '16px' }}>
+      <div className="admin-kpi-grid" aria-label="Moderation summary">
+        <div className="admin-kpi-card is-danger">
+          <span className="admin-kpi-label">P1 Open</span>
+          <span className="admin-kpi-value">{summary.openP1}</span>
+        </div>
+        <div className="admin-kpi-card is-warning">
+          <span className="admin-kpi-label">P2 Open</span>
+          <span className="admin-kpi-value">{summary.openP2}</span>
+        </div>
+        <div className="admin-kpi-card is-info">
+          <span className="admin-kpi-label">Appealed</span>
+          <span className="admin-kpi-value">{summary.appealed}</span>
+        </div>
+        <div className="admin-kpi-card is-danger">
+          <span className="admin-kpi-label">SLA Breached</span>
+          <span className="admin-kpi-value">{summary.breached}</span>
+        </div>
+      </div>
+
+      <div className="admin-toolbar-card" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 240px))' }}>
         <div className="field">
           <label htmlFor="mod-status-filter">{t('mod.statusFilter')}</label>
           <select id="mod-status-filter" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
@@ -226,75 +242,100 @@ export default function AdminModerationPage() {
         {errorMsg && <div className="error-summary" role="alert">{errorMsg}</div>}
       </div>
 
-      <div className="card-grid">
-        {reports.map((rep) => {
-          const hasExtraNotes = Boolean(rep.note || rep.appealNote);
-          const expanded = Boolean(expandedNotes[rep.reportId]);
-          return (
-            <article key={rep.reportId} className={`card ${hasExtraNotes ? 'card-highlight' : ''}`}>
-              <div>
-                <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
-                  <h2 style={{ fontSize: '1.1rem', margin: 0 }}>
-                    {rep.referenceCode} — {rep.priority} ({rep.status})
-                  </h2>
+      {reports.length === 0 ? (
+        <div className="admin-empty-state">
+          <strong>No reports in this view</strong>
+          <span style={{ fontSize: '0.88rem' }}>All matching moderation incidents have been handled.</span>
+        </div>
+      ) : (
+        <div className="admin-incident-grid">
+          {reports.map((rep) => {
+            const hasExtraNotes = Boolean(rep.note || rep.appealNote);
+            const expanded = Boolean(expandedNotes[rep.reportId]);
+            return (
+              <article key={rep.reportId} className="admin-incident-card">
+                <div className="admin-incident-body">
+                  <div className="admin-incident-head">
+                    <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px' }}>
+                      <h2 className="admin-incident-id">{rep.referenceCode}</h2>
+                      <span className={`status-pill ${rep.priority === 'P1' ? 'danger' : 'warning'}`}>
+                        {rep.priority}
+                      </span>
+                      <span className="status-pill neutral">{rep.status}</span>
+                    </div>
+                    <span className={`status-pill ${rep.slaBreached ? 'danger' : 'success'}`}>
+                      {rep.slaBreached
+                        ? `Breached by ${Math.abs(rep.remainingHours)}h`
+                        : `${rep.remainingHours}h remaining`}
+                    </span>
+                  </div>
+
+                  <div className="admin-kv-grid">
+                    <div className="admin-kv-item">
+                      <span>Target</span>
+                      <strong>{rep.targetType}</strong>
+                    </div>
+                    <div className="admin-kv-item">
+                      <span>Reason</span>
+                      <strong>{rep.reasonCode}</strong>
+                    </div>
+                    <div className="admin-kv-item" style={{ gridColumn: '1 / -1' }}>
+                      <span>Reporter</span>
+                      <strong>{rep.reporterName}</strong>
+                    </div>
+                  </div>
+
                   {hasExtraNotes && (
-                    <button
-                      type="button"
-                      className="chip"
-                      aria-expanded={expanded}
-                      onClick={() => setExpandedNotes((p) => ({ ...p, [rep.reportId]: !expanded }))}
-                    >
-                      {expanded ? t('mod.collapseNote') : `${t('mod.hasNoteBadge')} · ${t('mod.expandNote')}`}
-                    </button>
+                    <div>
+                      <button
+                        type="button"
+                        className="chip"
+                        aria-expanded={expanded}
+                        onClick={() => setExpandedNotes((p) => ({ ...p, [rep.reportId]: !expanded }))}
+                      >
+                        {expanded ? t('mod.collapseNote') : `${t('mod.hasNoteBadge')} · ${t('mod.expandNote')}`}
+                      </button>
+                      {expanded && (
+                        <div className="auth-inset-box" style={{ marginTop: '8px', fontSize: '0.88rem' }}>
+                          {rep.note && <p style={{ margin: 0 }}>{rep.note}</p>}
+                          {rep.appealNote && (
+                            <p style={{ margin: 0 }}>
+                              <strong>Appeal note:</strong> {rep.appealNote}
+                            </p>
+                          )}
+                        </div>
+                      )}
+                    </div>
                   )}
                 </div>
-                <p className="m" style={{ marginTop: '6px' }}>
-                  <strong>Target:</strong> {rep.targetType} · <strong>Reason:</strong> {rep.reasonCode}
-                </p>
-                <p className="m" style={{ marginTop: '4px' }}>
-                  <strong>Reporter:</strong> {rep.reporterName} ·{' '}
-                  {rep.slaBreached
-                    ? `BREACHED by ${Math.abs(rep.remainingHours)}h`
-                    : `${rep.remainingHours}h remaining`}
-                </p>
-                {expanded && (
-                  <div style={{ marginTop: '10px', padding: '10px', borderRadius: '12px', background: 'var(--bg)' }}>
-                    {rep.note && <p>{rep.note}</p>}
-                    {rep.appealNote && (
-                      <p style={{ marginTop: '6px' }}>
-                        <strong>Appeal note:</strong> {rep.appealNote}
-                      </p>
-                    )}
-                  </div>
-                )}
-              </div>
 
-              <div>
-                <div className="field">
-                  <label htmlFor={`reason-${rep.reportId}`}>{t('mod.reasonInputLabel')}</label>
-                  <input
-                    id={`reason-${rep.reportId}`}
-                    type="text"
-                    value={actionReason[rep.reportId] ?? ''}
-                    onChange={(e) => setActionReason((prev) => ({ ...prev, [rep.reportId]: e.target.value }))}
-                  />
-                </div>
-
-                {rep.status === 'APPEALED' ? (
-                  <div className="q-actions">
-                    <button type="button" className="btn o" onClick={() => void handleAppealDecision(rep, 'UPHOLD')}>
-                      {t('mod.upholdBtn')}
-                    </button>
-                    <button type="button" className="btn" onClick={() => void handleAppealDecision(rep, 'OVERTURN')}>
-                      {t('mod.overturnBtn')}
-                    </button>
+                <div className="admin-incident-footer">
+                  <div className="field" style={{ margin: 0 }}>
+                    <label htmlFor={`reason-${rep.reportId}`}>{t('mod.reasonInputLabel')}</label>
+                    <input
+                      id={`reason-${rep.reportId}`}
+                      type="text"
+                      placeholder="Enter moderation reason (min 3 chars)"
+                      value={actionReason[rep.reportId] ?? ''}
+                      onChange={(e) => setActionReason((prev) => ({ ...prev, [rep.reportId]: e.target.value }))}
+                    />
                   </div>
-                ) : (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                    <div className="field" style={{ marginBottom: 0 }}>
-                      <label htmlFor={`act-${rep.reportId}`}>{t('mod.actionSelectLabel')}</label>
+
+                  {rep.status === 'APPEALED' ? (
+                    <div className="admin-incident-footer-row" style={{ justifyContent: 'flex-end' }}>
+                      <button type="button" className="btn sec" onClick={() => void handleAppealDecision(rep, 'UPHOLD')}>
+                        {t('mod.upholdBtn')}
+                      </button>
+                      <button type="button" className="btn" onClick={() => void handleAppealDecision(rep, 'OVERTURN')}>
+                        {t('mod.overturnBtn')}
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="admin-incident-footer-row">
                       <select
                         id={`act-${rep.reportId}`}
+                        aria-label={t('mod.actionSelectLabel')}
+                        style={{ flex: '1 1 140px', minHeight: '40px' }}
                         value={selectedAction[rep.reportId] ?? 'DISMISS'}
                         onChange={(e) => setSelectedAction((prev) => ({ ...prev, [rep.reportId]: e.target.value }))}
                       >
@@ -302,40 +343,54 @@ export default function AdminModerationPage() {
                           <option key={a} value={a}>{a}</option>
                         ))}
                       </select>
-                    </div>
-                    <div className="q-actions">
-                      <button type="button" className="btn o" onClick={() => void handleClaim(rep)}>
+                      <button type="button" className="btn sec" onClick={() => void handleClaim(rep)}>
                         {t('mod.claimBtn')}
                       </button>
                       <button type="button" className="btn" onClick={() => void handleAction(rep)}>
                         {t('mod.applyAction')}
                       </button>
                     </div>
-                  </div>
-                )}
-              </div>
-            </article>
-          );
-        })}
-      </div>
+                  )}
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      )}
 
-      <section aria-labelledby="pending-edits-heading" style={{ marginTop: '28px' }}>
-        <h2 id="pending-edits-heading">{t('mod.pendingEditsHeading')}</h2>
+      <section aria-labelledby="pending-edits-heading" style={{ marginTop: '32px' }}>
+        <h2 id="pending-edits-heading" style={{ marginBottom: '12px' }}>{t('mod.pendingEditsHeading')}</h2>
         {pendingEdits.length === 0 ? (
-          <p className="m">No pending flagged edits.</p>
+          <div className="admin-empty-state">
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+              <path d="m9 12 2 2 4-4" />
+            </svg>
+            <strong>No pending flagged edits.</strong>
+            <span style={{ fontSize: '0.86rem' }}>Flagged profile and listing updates will appear here for review.</span>
+          </div>
         ) : (
-          <div className="card-grid">
+          <div className="admin-incident-grid">
             {pendingEdits.map((ed) => (
-              <article key={ed.editId} className="card">
-                <h3>{ed.kind}: {ed.title} ({ed.sellerName})</h3>
-                <p className="m">Flags: {ed.flagReasons.join(', ')}</p>
-                <div className="q-actions">
-                  <button type="button" className="btn o" onClick={() => void handlePendingEdit(ed, 'REJECT')}>
-                    {t('mod.rejectEditBtn')}
-                  </button>
-                  <button type="button" className="btn" onClick={() => void handlePendingEdit(ed, 'APPROVE')}>
-                    {t('mod.approveEditBtn')}
-                  </button>
+              <article key={ed.editId} className="admin-incident-card">
+                <div className="admin-incident-body">
+                  <div className="admin-incident-head">
+                    <h3 className="admin-incident-id">{ed.title}</h3>
+                    <span className="status-pill warning">{ed.kind}</span>
+                  </div>
+                  <p style={{ margin: 0, fontSize: '0.88rem', color: 'var(--body)' }}>
+                    <strong>Seller:</strong> {ed.sellerName} · <strong>Flags:</strong> {ed.flagReasons.join(', ')}
+                  </p>
+                </div>
+                <div className="admin-incident-footer">
+                  <div className="admin-incident-footer-row" style={{ justifyContent: 'flex-end' }}>
+                    <button type="button" className="btn-danger-outline" onClick={() => void handlePendingEdit(ed, 'REJECT')}>
+                      {t('mod.rejectEditBtn')}
+                    </button>
+                    <button type="button" className="btn" onClick={() => void handlePendingEdit(ed, 'APPROVE')}>
+                      {t('mod.approveEditBtn')}
+                    </button>
+                  </div>
                 </div>
               </article>
             ))}

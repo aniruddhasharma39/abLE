@@ -9,6 +9,7 @@ interface InquiryFormProps {
   listingType?: 'PRODUCT' | 'SERVICE';
   resubmitOfInquiryId?: string;
   embedded?: boolean;
+  hideHeading?: boolean;
   onSubmitted?: () => void;
 }
 
@@ -18,6 +19,7 @@ export function InquiryForm({
   listingType = 'PRODUCT',
   resubmitOfInquiryId,
   embedded = false,
+  hideHeading = false,
   onSubmitted,
 }: InquiryFormProps) {
   const { t } = useTranslation();
@@ -85,13 +87,15 @@ export function InquiryForm({
 
   return (
     <section
-      aria-labelledby="inquiry-form-heading"
-      className={embedded ? undefined : 'form-card'}
-      style={embedded ? undefined : { marginTop: '20px' }}
+      aria-labelledby={hideHeading ? undefined : 'inquiry-form-heading'}
+      className={embedded || hideHeading ? undefined : 'form-card'}
+      style={embedded || hideHeading ? undefined : { marginTop: '20px' }}
     >
-      <h2 id="inquiry-form-heading" style={embedded ? { marginTop: 0, marginBottom: '12px' } : undefined}>
-        {t('inquiries.formHeading')}
-      </h2>
+      {!hideHeading && (
+        <h2 id="inquiry-form-heading" style={embedded ? { marginTop: 0, marginBottom: '12px' } : undefined}>
+          {t('inquiries.formHeading')}
+        </h2>
+      )}
       {errorMsg && (
         <div ref={errorRef} tabIndex={-1} className="error-summary" role="alert">
           <p>{errorMsg}</p>
