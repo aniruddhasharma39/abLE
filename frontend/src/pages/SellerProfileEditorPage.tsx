@@ -473,23 +473,26 @@ export default function SellerProfileEditorPage({ embedded = false }: { embedded
   const otherMedia = media.filter((m) => m.kind !== 'GALLERY');
 
   return (
-    <section aria-labelledby="profile-editor-heading">
+    <section aria-labelledby="profile-editor-heading" className={embedded ? undefined : 'account-shell'}>
       {embedded ? (
-        <h2 id="profile-editor-heading" style={{ marginTop: '8px' }}>
+        <h2 id="profile-editor-heading" style={{ marginTop: '4px', marginBottom: 0 }}>
           {t('profile.editorHeading')}
         </h2>
       ) : (
-        <h1 id="profile-editor-heading">{t('profile.editorHeading')}</h1>
+        <div className="admin-page-head" style={{ marginBottom: 0 }}>
+          <h1 id="profile-editor-heading" className="admin-page-title">
+            <span>{t('profile.editorHeading')}</span>
+            <span className={`status-pill ${verificationState === 'APPROVED' ? 'success' : 'neutral'}`}>
+              {t('onboarding.statusLabel')}: {verificationState}
+            </span>
+          </h1>
+          {publishedAt && slug && (
+            <Link to={`/s/${slug}`} className="btn sec">
+              {t('profile.viewPublicProfile')}
+            </Link>
+          )}
+        </div>
       )}
-      <p>
-        <strong>{t('onboarding.statusLabel')}:</strong> {verificationState}
-        {publishedAt && slug && (
-          <>
-            {' · '}
-            <Link to={`/s/${slug}`}>{t('profile.viewPublicProfile')}</Link>
-          </>
-        )}
-      </p>
 
       {pendingModeration && (
         <div className="status-banner" role="status">
@@ -612,34 +615,48 @@ export default function SellerProfileEditorPage({ embedded = false }: { embedded
         </div>
       </form>
 
-      <div className="form-card" style={{ marginTop: '20px' }}>
-        <h2>{t('profile.slugSection')}</h2>
-        <p>{t('profile.slugNote')}</p>
+      <div className="account-details-card">
+        <div className="account-details-head">
+          <h2>{t('profile.slugSection')}</h2>
+          <p>{t('profile.slugNote')}</p>
+        </div>
         <div className="field">
           <label htmlFor="prof-slug">{t('profile.slugLabel')}</label>
-          <input id="prof-slug" type="text" value={slug} onChange={(e) => setSlug(e.target.value)} />
+          <div className="slug-input-group">
+            <span className="slug-prefix" aria-hidden="true">/s/</span>
+            <input id="prof-slug" type="text" value={slug} onChange={(e) => setSlug(e.target.value)} />
+          </div>
         </div>
-        <button type="button" className="btn sec" onClick={handleSaveSlug}>
-          {t('profile.saveSlug')}
-        </button>
+        <div className="account-details-footer">
+          <button type="button" className="btn sec" onClick={handleSaveSlug}>
+            {t('profile.saveSlug')}
+          </button>
+        </div>
       </div>
 
-      <div className="form-card" style={{ marginTop: '20px' }}>
-        <h2>{t('profile.mediaSection')}</h2>
-        <div className="field">
-          <label htmlFor="media-kind">{t('profile.uploadKind')}</label>
-          <select id="media-kind" value={uploadKind} onChange={(e) => setUploadKind(e.target.value as 'COVER' | 'PHOTO' | 'GALLERY')}>
-            <option value="GALLERY">{t('profile.kindGallery')}</option>
-            <option value="COVER">{t('profile.kindCover')}</option>
-            <option value="PHOTO">{t('profile.kindPhoto')}</option>
-          </select>
+      <div className="account-details-card">
+        <div className="account-details-head">
+          <h2>{t('profile.mediaSection')}</h2>
+          <p>Upload a cover banner, profile photo, or gallery images with accessible alt text.</p>
         </div>
-        <div className="field">
-          <label htmlFor="media-upload-alt">{t('profile.altTextLabel')}</label>
-          <input id="media-upload-alt" type="text" value={uploadAlt} onChange={(e) => setUploadAlt(e.target.value)} maxLength={250} />
+        <div className="form-grid-2">
+          <div className="field">
+            <label htmlFor="media-kind">{t('profile.uploadKind')}</label>
+            <select id="media-kind" value={uploadKind} onChange={(e) => setUploadKind(e.target.value as 'COVER' | 'PHOTO' | 'GALLERY')}>
+              <option value="GALLERY">{t('profile.kindGallery')}</option>
+              <option value="COVER">{t('profile.kindCover')}</option>
+              <option value="PHOTO">{t('profile.kindPhoto')}</option>
+            </select>
+          </div>
+          <div className="field">
+            <label htmlFor="media-upload-alt">{t('profile.altTextLabel')}</label>
+            <input id="media-upload-alt" type="text" value={uploadAlt} onChange={(e) => setUploadAlt(e.target.value)} maxLength={250} />
+          </div>
         </div>
-        <div className="field">
-          <label htmlFor="media-file">{t('profile.chooseImage')}</label>
+        <div className="upload-dropzone">
+          <label htmlFor="media-file" style={{ fontSize: '0.86rem', fontWeight: 600 }}>
+            {t('profile.chooseImage')}
+          </label>
           <input
             ref={mediaInputRef}
             id="media-file"
@@ -649,129 +666,195 @@ export default function SellerProfileEditorPage({ embedded = false }: { embedded
             disabled={uploadingMedia}
           />
         </div>
-        <button
-          type="button"
-          className="btn"
-          disabled={uploadingMedia}
-          onClick={() => {
-            if (pendingUploadFile) {
-              void uploadMediaFile(pendingUploadFile);
-            } else {
-              setMediaFeedback(t('profile.chooseFileFirst'));
-              showToast(t('profile.chooseFileFirst'));
-            }
-          }}
-        >
-          {uploadingMedia ? t('profile.uploadingImage') : t('profile.uploadImageButton')}
-        </button>
+        <div className="account-details-footer">
+          <button
+            type="button"
+            className="btn"
+            disabled={uploadingMedia}
+            onClick={() => {
+              if (pendingUploadFile) {
+                void uploadMediaFile(pendingUploadFile);
+              } else {
+                setMediaFeedback(t('profile.chooseFileFirst'));
+                showToast(t('profile.chooseFileFirst'));
+              }
+            }}
+          >
+            {uploadingMedia ? t('profile.uploadingImage') : t('profile.uploadImageButton')}
+          </button>
+        </div>
         {mediaFeedback && (
-          <p className="m" style={{ marginTop: '6px' }}>{mediaFeedback}</p>
+          <p className="m" style={{ margin: 0 }}>{mediaFeedback}</p>
         )}
 
-        {otherMedia.map((m) => (
-          <div key={m.mediaId} className="card" style={{ marginTop: '12px' }}>
-            <p><strong>{m.kind}</strong></p>
-            <AuthImage src={m.url} alt={m.altText || m.suggestedAltText} className="portfolio-thumb" />
-            <div className="field">
-              <label htmlFor={`alt-${m.mediaId}`}>{t('profile.altTextLabel')}</label>
-              <input
-                id={`alt-${m.mediaId}`}
-                type="text"
-                value={altDrafts[m.mediaId] ?? ''}
-                onChange={(e) => setAltDrafts((prev) => ({ ...prev, [m.mediaId]: e.target.value }))}
-                maxLength={250}
-              />
-            </div>
-            <div className="nav-links">
-              <button
-                type="button"
-                className="btn sec"
-                onClick={() => setAltDrafts((prev) => ({ ...prev, [m.mediaId]: m.suggestedAltText }))}
-              >
-                {t('profile.useSuggestion')}
-              </button>
-              <button type="button" className="btn sec" onClick={() => handleSaveAlt(m.mediaId)}>
-                {t('profile.saveAltText')}
-              </button>
-              <button type="button" className="btn sec" onClick={() => handleDeleteMedia(m.mediaId)}>
-                {t('profile.removeItem')}
-              </button>
-            </div>
-          </div>
-        ))}
+        {(otherMedia.length > 0 || galleryItems.length > 0) && (
+          <div className="form-grid-2" style={{ marginTop: '4px' }}>
+            {otherMedia.map((m) => (
+              <div key={m.mediaId} className="auth-inset-box">
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <span className="status-pill neutral">{m.kind}</span>
+                </div>
+                <AuthImage src={m.url} alt={m.altText || m.suggestedAltText} className="portfolio-thumb" />
+                <div className="field">
+                  <label htmlFor={`alt-${m.mediaId}`}>{t('profile.altTextLabel')}</label>
+                  <input
+                    id={`alt-${m.mediaId}`}
+                    type="text"
+                    value={altDrafts[m.mediaId] ?? ''}
+                    onChange={(e) => setAltDrafts((prev) => ({ ...prev, [m.mediaId]: e.target.value }))}
+                    maxLength={250}
+                  />
+                </div>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+                  <button
+                    type="button"
+                    className="btn sec"
+                    style={{ minHeight: '36px', padding: '6px 10px', fontSize: '0.82rem' }}
+                    onClick={() => setAltDrafts((prev) => ({ ...prev, [m.mediaId]: m.suggestedAltText }))}
+                  >
+                    {t('profile.useSuggestion')}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn sec"
+                    style={{ minHeight: '36px', padding: '6px 10px', fontSize: '0.82rem' }}
+                    onClick={() => handleSaveAlt(m.mediaId)}
+                  >
+                    {t('profile.saveAltText')}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn-danger-outline"
+                    style={{ minHeight: '36px', padding: '6px 10px', fontSize: '0.82rem' }}
+                    onClick={() => handleDeleteMedia(m.mediaId)}
+                  >
+                    {t('profile.removeItem')}
+                  </button>
+                </div>
+              </div>
+            ))}
 
-        {galleryItems.map((m, idx) => (
-          <div key={m.mediaId} className="card" style={{ marginTop: '12px' }}>
-            <AuthImage src={m.url} alt={m.altText || m.suggestedAltText} className="portfolio-thumb" />
-            <div className="field">
-              <label htmlFor={`alt-${m.mediaId}`}>{t('profile.altTextLabel')}</label>
-              <input
-                id={`alt-${m.mediaId}`}
-                type="text"
-                value={altDrafts[m.mediaId] ?? ''}
-                onChange={(e) => setAltDrafts((prev) => ({ ...prev, [m.mediaId]: e.target.value }))}
-                maxLength={250}
-              />
-            </div>
-            <div className="nav-links">
-              <button
-                type="button"
-                onClick={() => setAltDrafts((prev) => ({ ...prev, [m.mediaId]: m.suggestedAltText }))}
-              >
-                {t('profile.useSuggestion')}
-              </button>
-              <button type="button" onClick={() => handleSaveAlt(m.mediaId)}>
-                {t('profile.saveAltText')}
-              </button>
-              <button type="button" disabled={idx === 0} onClick={() => handleMoveGallery(idx, -1)}>
-                {t('profile.moveUp')}
-              </button>
-              <button type="button" disabled={idx === galleryItems.length - 1} onClick={() => handleMoveGallery(idx, 1)}>
-                {t('profile.moveDown')}
-              </button>
-              <button type="button" onClick={() => handleDeleteMedia(m.mediaId)}>
-                {t('profile.removeItem')}
-              </button>
-            </div>
+            {galleryItems.map((m, idx) => (
+              <div key={m.mediaId} className="auth-inset-box">
+                <span className="status-pill info">GALLERY</span>
+                <AuthImage src={m.url} alt={m.altText || m.suggestedAltText} className="portfolio-thumb" />
+                <div className="field">
+                  <label htmlFor={`alt-${m.mediaId}`}>{t('profile.altTextLabel')}</label>
+                  <input
+                    id={`alt-${m.mediaId}`}
+                    type="text"
+                    value={altDrafts[m.mediaId] ?? ''}
+                    onChange={(e) => setAltDrafts((prev) => ({ ...prev, [m.mediaId]: e.target.value }))}
+                    maxLength={250}
+                  />
+                </div>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+                  <button
+                    type="button"
+                    className="btn sec"
+                    style={{ minHeight: '36px', padding: '6px 10px', fontSize: '0.82rem' }}
+                    onClick={() => setAltDrafts((prev) => ({ ...prev, [m.mediaId]: m.suggestedAltText }))}
+                  >
+                    {t('profile.useSuggestion')}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn sec"
+                    style={{ minHeight: '36px', padding: '6px 10px', fontSize: '0.82rem' }}
+                    onClick={() => handleSaveAlt(m.mediaId)}
+                  >
+                    {t('profile.saveAltText')}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn sec"
+                    style={{ minHeight: '36px', padding: '6px 10px', fontSize: '0.82rem' }}
+                    disabled={idx === 0}
+                    onClick={() => handleMoveGallery(idx, -1)}
+                  >
+                    {t('profile.moveUp')}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn sec"
+                    style={{ minHeight: '36px', padding: '6px 10px', fontSize: '0.82rem' }}
+                    disabled={idx === galleryItems.length - 1}
+                    onClick={() => handleMoveGallery(idx, 1)}
+                  >
+                    {t('profile.moveDown')}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn-danger-outline"
+                    style={{ minHeight: '36px', padding: '6px 10px', fontSize: '0.82rem' }}
+                    onClick={() => handleDeleteMedia(m.mediaId)}
+                  >
+                    {t('profile.removeItem')}
+                  </button>
+                </div>
+              </div>
+            ))}
           </div>
-        ))}
+        )}
       </div>
 
-      <div className="form-card" style={{ marginTop: '20px' }}>
-        <h2>{t('profile.embedsSection')}</h2>
-        <div className="field">
-          <label htmlFor="embed-url">{t('profile.embedUrl')}</label>
-          <input id="embed-url" type="url" value={embedUrl} onChange={(e) => setEmbedUrl(e.target.value)} />
+      <div className="account-details-card">
+        <div className="account-details-head">
+          <h2>{t('profile.embedsSection')}</h2>
+          <p>Link YouTube, Vimeo, SoundCloud, or Instagram showcases of your work.</p>
         </div>
-        <div className="field">
-          <label htmlFor="embed-title">{t('profile.embedTitle')}</label>
-          <input id="embed-title" type="text" value={embedTitle} onChange={(e) => setEmbedTitle(e.target.value)} maxLength={160} />
-        </div>
-        <div className="field">
-          <label htmlFor="embed-transcript">{t('profile.embedTranscript')}</label>
-          <input id="embed-transcript" type="url" value={embedTranscript} onChange={(e) => setEmbedTranscript(e.target.value)} />
-        </div>
-        <div className="field">
-          <label htmlFor="embed-desc">{t('profile.embedDescription')}</label>
-          <input id="embed-desc" type="text" value={embedDescription} onChange={(e) => setEmbedDescription(e.target.value)} maxLength={500} />
-        </div>
-        <button type="button" onClick={handleAddEmbed}>
-          {t('profile.addEmbed')}
-        </button>
-
-        {embeds.map((em) => (
-          <div key={em.embedId} className="card" style={{ marginTop: '12px' }}>
-            <h3>{em.title}</h3>
-            <p>{em.host} · {em.originalUrl}</p>
-            {em.warning && <p role="status">{em.warning}</p>}
-            <button type="button" onClick={() => handleDeleteEmbed(em.embedId)}>
-              {t('profile.removeItem')}
-            </button>
+        <div className="form-grid-2">
+          <div className="field">
+            <label htmlFor="embed-url">{t('profile.embedUrl')}</label>
+            <input id="embed-url" type="url" placeholder="https://..." value={embedUrl} onChange={(e) => setEmbedUrl(e.target.value)} />
           </div>
-        ))}
+          <div className="field">
+            <label htmlFor="embed-title">{t('profile.embedTitle')}</label>
+            <input id="embed-title" type="text" value={embedTitle} onChange={(e) => setEmbedTitle(e.target.value)} maxLength={160} />
+          </div>
+        </div>
+        <div className="form-grid-2">
+          <div className="field">
+            <label htmlFor="embed-transcript">{t('profile.embedTranscript')}</label>
+            <input id="embed-transcript" type="url" placeholder="https://..." value={embedTranscript} onChange={(e) => setEmbedTranscript(e.target.value)} />
+          </div>
+          <div className="field">
+            <label htmlFor="embed-desc">{t('profile.embedDescription')}</label>
+            <input id="embed-desc" type="text" value={embedDescription} onChange={(e) => setEmbedDescription(e.target.value)} maxLength={500} />
+          </div>
+        </div>
+        <div className="account-details-footer">
+          <button type="button" className="btn sec" onClick={handleAddEmbed}>
+            + {t('profile.addEmbed')}
+          </button>
+        </div>
+
+        {embeds.length > 0 && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+            {embeds.map((em) => (
+              <div key={em.embedId} className="auth-inset-box" style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap' }}>
+                <div style={{ minWidth: 0 }}>
+                  <strong style={{ display: 'block', fontSize: '0.94rem' }}>{em.title}</strong>
+                  <span style={{ fontSize: '0.82rem', color: 'var(--mute)', wordBreak: 'break-all' }}>
+                    {em.host} · {em.originalUrl}
+                  </span>
+                  {em.warning && <p role="status" style={{ margin: '4px 0 0', fontSize: '0.82rem' }}>{em.warning}</p>}
+                </div>
+                <button
+                  type="button"
+                  className="btn-danger-outline"
+                  style={{ minHeight: '36px', padding: '6px 12px', fontSize: '0.82rem' }}
+                  onClick={() => handleDeleteEmbed(em.embedId)}
+                >
+                  {t('profile.removeItem')}
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
 
-      <div className="form-actions-row" style={{ maxWidth: '560px', margin: '20px auto 0' }}>
+      <div className="account-details-card" style={{ padding: '18px 24px', flexDirection: 'row', justifyContent: 'flex-end', flexWrap: 'wrap', gap: '10px' }}>
         <button type="button" className="btn sec" onClick={handleSaveAll}>
           {t('profile.saveAllButton')}
         </button>

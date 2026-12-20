@@ -5697,3 +5697,31 @@ main#main-content {
   font-size: 0.88rem;
   background: var(--card);
 }
+
+.slug-input-group {
+  display: flex;
+  align-items: stretch;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  background: var(--card);
+}
+
+.slug-prefix {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 12px;
+  background: var(--surface-muted);
+  border-right: 1px solid var(--line);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--mute);
+}
+
+.slug-input-group input {
+  border: 0;
+  border-radius: 0;
+  flex: 1;
+  min-width: 0;
+}
