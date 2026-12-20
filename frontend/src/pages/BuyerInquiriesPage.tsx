@@ -44,8 +44,8 @@ export default function BuyerInquiriesPage() {
     });
   }, [load, showToast]);
 
-  const expiryText = (expiresAt: string, state: string) => {
-    if (state !== 'SUBMITTED') return state;
+  const expiryLabel = (expiresAt: string, state: string): string | null => {
+    if (state !== 'SUBMITTED') return null;
     const msLeft = new Date(expiresAt).getTime() - Date.now();
     const daysLeft = Math.max(0, Math.ceil(msLeft / 86400_000));
     return `Expires in ${daysLeft} day(s)`;
@@ -53,68 +53,144 @@ export default function BuyerInquiriesPage() {
 
   return (
     <section aria-labelledby="buyer-inq-heading">
-      <h1 id="buyer-inq-heading">{t('inquiries.buyerHeading')}</h1>
+      <div className="admin-page-head">
+        <h1 id="buyer-inq-heading" className="admin-page-title">
+          <span>{t('inquiries.buyerHeading')}</span>
+          <span className="status-pill neutral">{inquiries.length}</span>
+        </h1>
+        <Link className="btn sec" to="/search">
+          {t('nav.discover')}
+        </Link>
+      </div>
+
       {resubmitTarget && (
-        <InquiryForm
-          sellerId={resubmitTarget.sellerId}
-          listingId={resubmitTarget.listingId ?? undefined}
-          resubmitOfInquiryId={resubmitTarget.inquiryId}
-          onSubmitted={() => {
-            setResubmitTarget(null);
-            void load();
-          }}
-        />
+        <div className="seller-form-card">
+          <InquiryForm
+            embedded
+            sellerId={resubmitTarget.sellerId}
+            listingId={resubmitTarget.listingId ?? undefined}
+            resubmitOfInquiryId={resubmitTarget.inquiryId}
+            onSubmitted={() => {
+              setResubmitTarget(null);
+              void load();
+            }}
+          />
+        </div>
       )}
+
       {inquiries.length === 0 ? (
-        <div className="card" style={{ marginTop: '16px' }}>
-          <p className="muted">{t('inquiries.emptyBuyer')}</p>
-          <Link className="btn sec" to="/search">{t('nav.discover')}</Link>
+        <div className="admin-empty-state">
+          <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <polyline points="22 12 16 12 14 15 10 15 8 12 2 12" />
+            <path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z" />
+          </svg>
+          <strong style={{ color: 'var(--ink)' }}>{t('inquiries.emptyBuyer')}</strong>
+          <Link className="btn" style={{ marginTop: '8px' }} to="/search">
+            {t('nav.discover')}
+          </Link>
         </div>
       ) : (
-        <div className="card-grid" style={{ marginTop: '16px' }}>
-          {inquiries.map((inq) => (
-            <article key={inq.inquiryId} className="card inq-card">
-              <div className="inq-card-head">
-                {inq.listingImage && (
-                  <AuthImage
-                    src={inq.listingImage.url}
-                    alt={inq.listingImage.altText || inq.listingTitle || inq.sellerName}
-                    className="inq-thumb"
-                  />
-                )}
-                <div className="inq-card-head-meta">
-                  <h2>
-                    {inq.listingId ? (
-                      <Link to={`/l/${inq.listingId}`}>{inq.listingTitle ?? inq.sellerName}</Link>
+        <div className="seller-listings-grid">
+          {inquiries.map((inq) => {
+            const titleText = inq.listingTitle ?? inq.sellerName;
+            const statusTone =
+              inq.state === 'ACCEPTED'
+                ? 'success'
+                : inq.state === 'SUBMITTED'
+                  ? 'warning'
+                  : inq.state === 'DECLINED' || inq.state === 'EXPIRED'
+                    ? 'danger'
+                    : 'neutral';
+            const expires = expiryLabel(inq.expiresAt, inq.state);
+            const initial = (titleText || 'S').trim().charAt(0).toUpperCase();
+
+            return (
+              <article key={inq.inquiryId} className="seller-item-card">
+                <div className="seller-item-body">
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                    {inq.listingImage ? (
+                      <AuthImage
+                        src={inq.listingImage.url}
+                        alt={inq.listingImage.altText || titleText}
+                        className="inq-thumb"
+                      />
                     ) : (
-                      inq.listingTitle ?? inq.sellerName
+                      <span
+                        className="account-monogram"
+                        style={{ width: '44px', height: '44px', fontSize: '1rem', borderRadius: '12px' }}
+                        aria-hidden="true"
+                      >
+                        {initial}
+                      </span>
                     )}
-                  </h2>
-                  <p className="muted">
-                    <strong>{inq.state}</strong> · {expiryText(inq.expiresAt, inq.state)}
+                    <div style={{ minWidth: 0, flex: 1 }}>
+                      <h2 className="seller-item-title">
+                        {inq.listingId ? (
+                          <Link to={`/l/${inq.listingId}`} style={{ color: 'inherit', textDecoration: 'none' }}>
+                            {titleText}
+                          </Link>
+                        ) : (
+                          titleText
+                        )}
+                      </h2>
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginTop: '4px' }}>
+                        <span className={`status-pill ${statusTone}`}>{inq.state}</span>
+                        {expires && <span className="status-pill neutral">{expires}</span>}
+                      </div>
+                    </div>
+                  </div>
+
+                  <p style={{ margin: '6px 0 0', fontSize: '0.9rem', color: 'var(--body)', lineHeight: 1.5 }}>
+                    {inq.message}
                   </p>
+
+                  {inq.revealedContact && (
+                    <div className="contact-info-box" role="status">
+                      {inq.revealedContact.phone && (
+                        <div className="contact-info-row">
+                          <span>{t('inquiries.channelPhone')}</span>
+                          <strong>{inq.revealedContact.phone}</strong>
+                        </div>
+                      )}
+                      {inq.revealedContact.email && (
+                        <div className="contact-info-row">
+                          <span>{t('inquiries.channelEmail')}</span>
+                          <strong className="contact-break">{inq.revealedContact.email}</strong>
+                        </div>
+                      )}
+                      {inq.revealedContact.whatsapp && (
+                        <div className="contact-info-row">
+                          <span>{t('inquiries.channelWhatsapp')}</span>
+                          <strong>{inq.revealedContact.whatsapp}</strong>
+                        </div>
+                      )}
+                    </div>
+                  )}
                 </div>
-              </div>
-              <p>{inq.message}</p>
-              {inq.sellerSlug && (
-                <p>
-                  {t('catalogue.sellerBy')} <Link to={`/s/${inq.sellerSlug}`}>{inq.sellerName}</Link>
-                </p>
-              )}
-              {inq.revealedContact && (
-                <div className="status-banner" role="status">
-                  {inq.revealedContact.phone && <p>{t('inquiries.channelPhone')}: {inq.revealedContact.phone}</p>}
-                  {inq.revealedContact.email && <p>{t('inquiries.channelEmail')}: {inq.revealedContact.email}</p>}
-                  {inq.revealedContact.whatsapp && <p>{t('inquiries.channelWhatsapp')}: {inq.revealedContact.whatsapp}</p>}
+
+                <div className="seller-item-footer">
+                  {inq.sellerSlug ? (
+                    <Link to={`/s/${inq.sellerSlug}`} className="result-card-link">
+                      <span>{inq.listingTitle ? inq.sellerName : 'View Seller Profile'}</span>
+                      <span aria-hidden="true">→</span>
+                    </Link>
+                  ) : (
+                    <span style={{ fontSize: '0.82rem', color: 'var(--mute)' }}>{inq.needType}</span>
+                  )}
+                  {inq.canResubmit && (
+                    <button
+                      type="button"
+                      className="btn sec"
+                      style={{ minHeight: '36px', padding: '6px 12px' }}
+                      onClick={() => setResubmitTarget(inq)}
+                    >
+                      {t('inquiries.resubmitBtn')}
+                    </button>
+                  )}
                 </div>
-              )}
-              {inq.canResubmit && (
-                <button type="button" className="btn sec" onClick={() => setResubmitTarget(inq)}>
-                  {t('inquiries.resubmitBtn')}
-                </button>
-              )}
-            </article>
-          ))}
+              </article>
+            );
+          })}
         </div>
       )}
     </section>
