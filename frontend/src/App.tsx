@@ -999,12 +999,18 @@ function AppHeader({
         )}
 
       {notifOpen && (
-        <div className="pop" role="dialog" aria-label={t('nav.notificationsBell')}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
-            <strong>{t('nav.notificationsBell')}</strong>
+        <div className="pop notif-pop" role="dialog" aria-label={t('nav.notificationsBell')}>
+          <div className="notif-pop-head">
+            <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
+              <strong>{t('nav.notificationsBell')}</strong>
+              {notifications.length > 0 && (
+                <span className="notif-count-pill">{notifications.length}</span>
+              )}
+            </div>
             {notifications.length > 0 && (
               <button
                 type="button"
+                className="notif-clear-btn"
                 onClick={() => {
                   setNotifications([]);
                   void ensureValidAccessToken().then((tk) => {
@@ -1015,43 +1021,108 @@ function AppHeader({
                     }).catch(() => {});
                   });
                 }}
-                style={{ textDecoration: 'underline' }}
               >
                 {t('nav.clearAll')}
               </button>
             )}
           </div>
           {notifications.length === 0 ? (
-            <p className="m">{t('nav.noNotifications')}</p>
+            <div className="notif-empty">
+              <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M8.7 3A6 6 0 0 1 18 8a21.3 21.3 0 0 0 .6 5" />
+                <path d="M17 17H3s3-2 3-9a4.67 4.67 0 0 1 .3-1.7" />
+                <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
+                <line x1="2" y1="2" x2="22" y2="22" />
+              </svg>
+              <span>You&apos;re all caught up</span>
+            </div>
           ) : (
-            <ul style={{ listStyle: 'none', padding: 0, display: 'flex', flexDirection: 'column', gap: '4px' }}>
-              {notifications.map((n) => (
-                <li key={n.id}>
-                  <button
-                    type="button"
-                    className="pop-row notif-row"
-                    onClick={() => {
-                      setNotifications((prev) => prev.filter((x) => x.id !== n.id));
-                      setNotifOpen(false);
-                      void ensureValidAccessToken().then((tk) => {
-                        if (!tk) return;
-                        void apiFetch(`/notifications/${encodeURIComponent(n.id)}/read`, {
-                          method: 'POST',
-                          headers: { Authorization: `Bearer ${tk}` },
-                        }).catch(() => {});
-                      });
-                      if (n.link) {
-                        navigate(n.link);
-                      }
-                    }}
-                  >
-                    <span>{n.text}</span>
-                    {n.sentAt && (
-                      <small className="notif-time">{new Date(n.sentAt).toLocaleString()}</small>
-                    )}
-                  </button>
-                </li>
-              ))}
+            <ul className="notif-list">
+              {(() => {
+                const grouped: Array<{ item: NotifItem; ids: string[]; count: number }> = [];
+                for (const n of notifications) {
+                  const existing = grouped.find(
+                    (g) => g.item.text === n.text && g.item.link === n.link,
+                  );
+                  if (existing) {
+                    existing.ids.push(n.id);
+                    existing.count += 1;
+                  } else {
+                    grouped.push({ item: n, ids: [n.id], count: 1 });
+                  }
+                }
+                return grouped.map(({ item: n, ids, count }) => {
+                  const isSuccess = /approv|accept|verif|publish|saved/i.test(n.text);
+                  const isSecurity = /udid|report|suspend|reject|alert|breach|security/i.test(n.text);
+                  const dt = n.sentAt ? new Date(n.sentAt) : null;
+                  const diffMin = dt ? Math.floor((Date.now() - dt.getTime()) / 60_000) : null;
+                  const relTime = !dt
+                    ? ''
+                    : diffMin !== null && diffMin < 1
+                      ? 'Just now'
+                      : diffMin !== null && diffMin < 60
+                        ? `${diffMin}m ago`
+                        : `${dt.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} · ${dt.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}`;
+                  return (
+                    <li key={n.id}>
+                      <button
+                        type="button"
+                        className="notif-item-btn"
+                        onClick={() => {
+                          const idSet = new Set(ids);
+                          setNotifications((prev) => prev.filter((x) => !idSet.has(x.id)));
+                          setNotifOpen(false);
+                          void ensureValidAccessToken().then((tk) => {
+                            if (!tk) return;
+                            for (const id of ids) {
+                              void apiFetch(`/notifications/${encodeURIComponent(id)}/read`, {
+                                method: 'POST',
+                                headers: { Authorization: `Bearer ${tk}` },
+                              }).catch(() => {});
+                            }
+                          });
+                          if (n.link) {
+                            navigate(n.link);
+                          }
+                        }}
+                      >
+                        <span
+                          className={`notif-icon-badge${isSuccess ? ' is-ok' : isSecurity ? ' is-warn' : ''}`}
+                          aria-hidden="true"
+                        >
+                          {isSuccess ? (
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                              <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
+                              <path d="m9 11 3 3L22 4" />
+                            </svg>
+                          ) : isSecurity ? (
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+                            </svg>
+                          ) : (
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                              <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9" />
+                              <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+                            </svg>
+                          )}
+                        </span>
+                        <span className="notif-item-content">
+                          <span className="notif-item-text">
+                            {n.text}
+                            {count > 1 && <span className="notif-repeat-pill">×{count}</span>}
+                          </span>
+                          {relTime && (
+                            <small className="notif-item-time" title={dt ? dt.toLocaleString() : undefined}>
+                              {relTime}
+                            </small>
+                          )}
+                        </span>
+                        <span className="notif-unread-dot" aria-hidden="true" />
+                      </button>
+                    </li>
+                  );
+                });
+              })()}
             </ul>
           )}
         </div>
