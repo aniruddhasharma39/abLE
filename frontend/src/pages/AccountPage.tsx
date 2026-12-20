@@ -149,10 +149,13 @@ export default function AccountPage({ onLogout }: { onLogout: () => void }) {
           <div className="account-header-info">
             <div className="account-name-row">
               <h1 id="account-heading">{user?.displayName || t('account.heading')}</h1>
-              <span className={`status-pill ${isAdmin ? 'info' : isSeller ? 'success' : 'neutral'}`}>
-                {user?.role ?? 'USER'}
-              </span>
-              {user?.adminScope && <span className="status-pill warning">{user.adminScope}</span>}
+              {user?.adminScope ? (
+                <span className="status-pill warning">{user.adminScope.replace(/_/g, ' ')}</span>
+              ) : (
+                <span className={`status-pill ${isAdmin ? 'info' : isSeller ? 'success' : 'neutral'}`}>
+                  {user?.role ?? 'USER'}
+                </span>
+              )}
               {user?.verificationState && (
                 <span className={`status-pill ${user.verificationState === 'APPROVED' ? 'success' : 'neutral'}`}>
                   {user.verificationState}

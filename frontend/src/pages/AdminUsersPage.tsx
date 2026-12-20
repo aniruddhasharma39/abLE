@@ -301,7 +301,7 @@ export default function AdminUsersPage() {
                   <td className="sticky-col"><strong>{u.displayName}</strong></td>
                   <td>
                     <span className={`status-pill ${roleTone}`}>
-                      {u.adminScope ? `${u.role} · ${u.adminScope}` : u.role}
+                      {u.adminScope ? u.adminScope.replace(/_/g, ' ') : u.role}
                     </span>
                   </td>
                   <td>
