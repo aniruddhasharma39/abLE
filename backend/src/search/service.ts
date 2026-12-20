@@ -341,6 +341,13 @@ export function createPostgresSearchService(pool: Pool): SearchService {
         }
       }
 
+      const whereSql = where.length > 0 ? `WHERE ${where.join(' AND ')}` : '';
+      const countRes = await pool.query<{ total: string }>(
+        `SELECT COUNT(*)::text AS total ${baseJoin} ${whereSql}`,
+        params,
+      );
+      const totalCount = Number(countRes.rows[0]?.total ?? 0);
+
       const nearestEnabled = Boolean(input.userCity?.trim());
       let orderBy = `${rankExpr} DESC, si.listing_updated_at DESC, si.listing_id ASC`;
       if (input.sort === 'newest') {
@@ -351,13 +358,6 @@ export function createPostgresSearchService(pool: Pool): SearchService {
         const cityP = addParam(input.userCity!.trim());
         orderBy = `(CASE WHEN LOWER(si.city) = LOWER(${cityP}) THEN 0 ELSE 1 END) ASC, ${rankExpr} DESC, si.listing_id ASC`;
       }
-
-      const whereSql = where.length > 0 ? `WHERE ${where.join(' AND ')}` : '';
-      const countRes = await pool.query<{ total: string }>(
-        `SELECT COUNT(*)::text AS total ${baseJoin} ${whereSql}`,
-        params,
-      );
-      const totalCount = Number(countRes.rows[0]?.total ?? 0);
 
       const limitP = addParam(SEARCH_PAGE_SIZE);
       const offsetP = addParam(offset);
