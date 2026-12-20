@@ -218,7 +218,7 @@ export default function AccountPage({ onLogout }: { onLogout: () => void }) {
         </div>
       )}
 
-      <nav className="account-quick-grid" aria-label="Account shortcuts">
+      <nav className={`account-quick-grid${isSeller ? ' cols-5' : ''}`} aria-label="Account shortcuts">
         {isAdmin && (
           <Link
             to={user?.adminScope === 'MODERATOR' ? '/admin/moderation' : '/admin/verifications'}

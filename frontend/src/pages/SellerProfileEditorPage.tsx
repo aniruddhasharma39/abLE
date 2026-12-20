@@ -510,86 +510,106 @@ export default function SellerProfileEditorPage({ embedded = false }: { embedded
         {announcement}
       </div>
 
-      <form className="form-card" onSubmit={handleSaveProfile}>
-        <h2>{t('profile.basicSection')}</h2>
-        <div className="field">
-          <label htmlFor="prof-name">{t('onboarding.displayName')}</label>
-          <input id="prof-name" type="text" value={displayName} onChange={(e) => setDisplayName(e.target.value)} maxLength={100} />
-        </div>
-        <div className="field">
-          <label htmlFor="prof-headline">{t('profile.headline')}</label>
-          <input id="prof-headline" type="text" value={headline} onChange={(e) => setHeadline(e.target.value)} maxLength={120} />
-        </div>
-        <div className="field">
-          <label htmlFor="prof-bio">{t('profile.bio')}</label>
-          <textarea id="prof-bio" rows={4} value={bio} onChange={(e) => setBio(e.target.value)} maxLength={2000} />
-        </div>
-        <div className="field">
-          <label htmlFor="prof-tags">{t('profile.tags')}</label>
-          <input id="prof-tags" type="text" value={tagsInput} onChange={(e) => setTagsInput(e.target.value)} />
-        </div>
-        <div className="field">
-          <label htmlFor="prof-city">{t('profile.city')}</label>
-          <input id="prof-city" type="text" value={city} onChange={(e) => setCity(e.target.value)} />
-        </div>
-        <div className="field">
-          <label htmlFor="prof-state">{t('profile.state')}</label>
-          <input id="prof-state" type="text" value={state} onChange={(e) => setState(e.target.value)} />
-        </div>
-        <div className="field">
-          <label htmlFor="prof-years">{t('profile.yearsExperience')}</label>
-          <input id="prof-years" type="number" min={0} max={70} value={yearsExperience} onChange={(e) => setYearsExperience(e.target.value)} />
-        </div>
-        <div className="field">
-          <label htmlFor="prof-availability">{t('profile.availability')}</label>
-          <select
-            id="prof-availability"
-            value={availabilityStatus}
-            onChange={(e) => setAvailabilityStatus(e.target.value as 'AVAILABLE' | 'LIMITED' | 'NOT_TAKING_ORDERS')}
-          >
-            <option value="AVAILABLE">{t('profile.avail_AVAILABLE')}</option>
-            <option value="LIMITED">{t('profile.avail_LIMITED')}</option>
-            <option value="NOT_TAKING_ORDERS">{t('profile.avail_NOT_TAKING_ORDERS')}</option>
-          </select>
-        </div>
-
-        <h2>{t('profile.contactSection')}</h2>
-        <div className="field">
-          <label htmlFor="prof-vis">{t('profile.contactVisibility')}</label>
-          <select
-            id="prof-vis"
-            value={contactVisibility}
-            onChange={(e) => setContactVisibility(e.target.value as 'PUBLIC_TO_LOGGED_IN' | 'GATED')}
-          >
-            <option value="GATED">{t('profile.visibilityGated')}</option>
-            <option value="PUBLIC_TO_LOGGED_IN">{t('profile.visibilityPublic')}</option>
-          </select>
-          <small>{t('profile.contactVisibilityHelp')}</small>
-          <small>{t('inquiries.publicToGatedPolicy')}</small>
-        </div>
-        <div className="field">
-          <label htmlFor="prof-phone">{t('profile.contactPhone')}</label>
-          <input id="prof-phone" type="tel" value={contactPhone} onChange={(e) => setContactPhone(e.target.value)} />
-        </div>
-        <div className="field">
-          <label htmlFor="prof-email">{t('profile.contactEmail')}</label>
-          <input id="prof-email" type="email" value={contactEmail} onChange={(e) => setContactEmail(e.target.value)} />
-        </div>
-        <div className="field">
-          <label htmlFor="prof-wa">{t('profile.contactWhatsapp')}</label>
-          <input id="prof-wa" type="tel" value={contactWhatsapp} onChange={(e) => setContactWhatsapp(e.target.value)} />
-        </div>
-        <div className="checkbox-field">
-          <input
-            id="prof-managed-public"
-            type="checkbox"
-            checked={managerDisclosedPublicly}
-            onChange={(e) => setManagerDisclosedPublicly(e.target.checked)}
-          />
-          <label htmlFor="prof-managed-public">{t('profile.managedDisclosure')}</label>
+      <form onSubmit={handleSaveProfile} style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+        <div className="account-details-card">
+          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+            <h2 style={{ margin: 0, fontSize: '1.15rem' }}>{t('profile.basicSection')}</h2>
+            <span className={`status-pill ${verificationState === 'APPROVED' ? 'success' : 'neutral'}`}>
+              {t('onboarding.statusLabel')}: {verificationState}
+            </span>
+          </div>
+          <div className="form-grid-2">
+            <div className="field">
+              <label htmlFor="prof-name">{t('onboarding.displayName')}</label>
+              <input id="prof-name" type="text" value={displayName} onChange={(e) => setDisplayName(e.target.value)} maxLength={100} />
+            </div>
+            <div className="field">
+              <label htmlFor="prof-headline">{t('profile.headline')}</label>
+              <input id="prof-headline" type="text" value={headline} onChange={(e) => setHeadline(e.target.value)} maxLength={120} />
+            </div>
+          </div>
+          <div className="field">
+            <label htmlFor="prof-bio">{t('profile.bio')}</label>
+            <textarea id="prof-bio" rows={3} value={bio} onChange={(e) => setBio(e.target.value)} maxLength={2000} />
+          </div>
+          <div className="field">
+            <label htmlFor="prof-tags">{t('profile.tags')}</label>
+            <input id="prof-tags" type="text" value={tagsInput} onChange={(e) => setTagsInput(e.target.value)} />
+          </div>
+          <div className="form-grid-2">
+            <div className="field">
+              <label htmlFor="prof-city">{t('profile.city')}</label>
+              <input id="prof-city" type="text" value={city} onChange={(e) => setCity(e.target.value)} />
+            </div>
+            <div className="field">
+              <label htmlFor="prof-state">{t('profile.state')}</label>
+              <input id="prof-state" type="text" value={state} onChange={(e) => setState(e.target.value)} />
+            </div>
+          </div>
+          <div className="form-grid-2">
+            <div className="field">
+              <label htmlFor="prof-years">{t('profile.yearsExperience')}</label>
+              <input id="prof-years" type="number" min={0} max={70} value={yearsExperience} onChange={(e) => setYearsExperience(e.target.value)} />
+            </div>
+            <div className="field">
+              <label htmlFor="prof-availability">{t('profile.availability')}</label>
+              <select
+                id="prof-availability"
+                value={availabilityStatus}
+                onChange={(e) => setAvailabilityStatus(e.target.value as 'AVAILABLE' | 'LIMITED' | 'NOT_TAKING_ORDERS')}
+              >
+                <option value="AVAILABLE">{t('profile.avail_AVAILABLE')}</option>
+                <option value="LIMITED">{t('profile.avail_LIMITED')}</option>
+                <option value="NOT_TAKING_ORDERS">{t('profile.avail_NOT_TAKING_ORDERS')}</option>
+              </select>
+            </div>
+          </div>
         </div>
 
-        <button type="submit" className="btn">{t('profile.saveProfile')}</button>
+        <div className="account-details-card">
+          <h2 style={{ margin: 0, fontSize: '1.15rem' }}>{t('profile.contactSection')}</h2>
+          <div className="field">
+            <label htmlFor="prof-vis">{t('profile.contactVisibility')}</label>
+            <select
+              id="prof-vis"
+              value={contactVisibility}
+              onChange={(e) => setContactVisibility(e.target.value as 'PUBLIC_TO_LOGGED_IN' | 'GATED')}
+            >
+              <option value="GATED">{t('profile.visibilityGated')}</option>
+              <option value="PUBLIC_TO_LOGGED_IN">{t('profile.visibilityPublic')}</option>
+            </select>
+          </div>
+          <div className="info-callout">
+            <p style={{ margin: 0 }}>{t('profile.contactVisibilityHelp')}</p>
+            <p style={{ margin: '4px 0 0' }}>{t('inquiries.publicToGatedPolicy')}</p>
+          </div>
+          <div className="form-grid-2">
+            <div className="field">
+              <label htmlFor="prof-phone">{t('profile.contactPhone')}</label>
+              <input id="prof-phone" type="tel" value={contactPhone} onChange={(e) => setContactPhone(e.target.value)} />
+            </div>
+            <div className="field">
+              <label htmlFor="prof-wa">{t('profile.contactWhatsapp')}</label>
+              <input id="prof-wa" type="tel" value={contactWhatsapp} onChange={(e) => setContactWhatsapp(e.target.value)} />
+            </div>
+          </div>
+          <div className="field">
+            <label htmlFor="prof-email">{t('profile.contactEmail')}</label>
+            <input id="prof-email" type="email" value={contactEmail} onChange={(e) => setContactEmail(e.target.value)} />
+          </div>
+          <div className="checkbox-field">
+            <input
+              id="prof-managed-public"
+              type="checkbox"
+              checked={managerDisclosedPublicly}
+              onChange={(e) => setManagerDisclosedPublicly(e.target.checked)}
+            />
+            <label htmlFor="prof-managed-public">{t('profile.managedDisclosure')}</label>
+          </div>
+          <div className="account-details-footer">
+            <button type="submit" className="btn">{t('profile.saveProfile')}</button>
+          </div>
+        </div>
       </form>
 
       <div className="form-card" style={{ marginTop: '20px' }}>

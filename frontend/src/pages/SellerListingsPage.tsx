@@ -501,19 +501,15 @@ export default function SellerListingsPage() {
 
   return (
     <section aria-labelledby="seller-listings-heading">
-      <div className="page-head-actions">
-        <div>
-          <h1 id="seller-listings-heading">{t('catalogue.sellerHeading')}</h1>
-          <p className="muted">
+      <div className="admin-page-head">
+        <h1 id="seller-listings-heading" className="admin-page-title">
+          <span>{t('catalogue.sellerHeading')}</span>
+          <span className="status-pill neutral">
             {listings.length} {t('catalogue.listingsCountSuffix')}
-          </p>
-        </div>
-        {formOpen ? (
-          <button type="button" className="btn sec" onClick={closeForm}>
-            {t('mod.cancel')}
-          </button>
-        ) : (
-          <button type="button" className="btn pri" onClick={openCreateForm}>
+          </span>
+        </h1>
+        {!formOpen && (
+          <button type="button" className="btn" onClick={openCreateForm}>
             + {t('catalogue.createSubmit')}
           </button>
         )}
@@ -521,21 +517,30 @@ export default function SellerListingsPage() {
 
       {errorMsg && (
         <div ref={errorRef} tabIndex={-1} className="error-summary" role="alert">
-          <p>{errorMsg}</p>
+          <p style={{ margin: 0 }}>{errorMsg}</p>
         </div>
       )}
-      {statusMsg && <div className="status-banner" role="status">{statusMsg}</div>}
+      {statusMsg && (
+        <div className="status-banner" role="status">
+          <p style={{ margin: 0 }}>{statusMsg}</p>
+        </div>
+      )}
 
       {formOpen && (
-        <form className="form-card" onSubmit={handleCreateOrUpdate} noValidate>
-          <div className="page-head-actions" style={{ marginBottom: '12px' }}>
-            <h2>{editingId ? t('catalogue.editHeading') : t('catalogue.createHeading')}</h2>
-            <button type="button" className="btn sec" onClick={closeForm}>
-              {t('mod.cancel')}
+        <form className="seller-form-card" onSubmit={handleCreateOrUpdate} noValidate>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px' }}>
+            <h2 style={{ margin: 0, fontSize: '1.25rem' }}>
+              {editingId ? t('catalogue.editHeading') : t('catalogue.createHeading')}
+            </h2>
+            <button type="button" className="ib" aria-label={t('mod.cancel')} onClick={closeForm}>
+              ✕
             </button>
           </div>
 
-          <div className="form-grid-2">
+          <div>
+            <h3 className="seller-form-section-title">1. Core Details</h3>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+              <div className="form-grid-2">
             <div className="field">
               <label htmlFor="lst-type">{t('catalogue.typeLabel')}</label>
               <select
@@ -596,7 +601,12 @@ export default function SellerListingsPage() {
             <label htmlFor="lst-tags">{t('catalogue.tagsLabel')}</label>
             <input id="lst-tags" type="text" value={tagsInput} onChange={(e) => setTagsInput(e.target.value)} />
           </div>
+          </div>
+          </div>
 
+          <div>
+            <h3 className="seller-form-section-title">2. Location &amp; Pricing</h3>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
           <div className="form-grid-2">
             <div className="field">
               <label htmlFor="lst-city">{t('profile.city')}</label>
@@ -768,131 +778,156 @@ export default function SellerListingsPage() {
             </>
           )}
 
-          <div className="form-grid-2">
-            <div className="field">
-              <label htmlFor="lst-img-alt">{t('catalogue.imageAltLabel')}</label>
-              <input id="lst-img-alt" type="text" value={imageAlt} onChange={(e) => setImageAlt(e.target.value)} maxLength={250} />
-            </div>
-            <div className="field">
-              <label htmlFor="lst-img-file">{t('catalogue.uploadImageLabel')}</label>
-              <input
-                id="lst-img-file"
-                type="file"
-                accept="image/jpeg,image/png,image/webp"
-                onChange={handleImageUpload}
-                disabled={uploadingImage}
-              />
-              <small className="muted">
-                {uploadingImage ? t('app.loading') : `${imageIds.length} image(s) attached`}
-              </small>
-              {fieldErrors.images && <span className="field-error">{fieldErrors.images}</span>}
-            </div>
+          </div>
           </div>
 
-          {imageIds.length > 0 && (
-            <div className="upload-preview-grid" style={{ marginBottom: '12px' }}>
-              {imageIds.map((id) => (
-                <div key={id} className="upload-preview-card">
-                  <AuthImage
-                    src={`/api/media/${id}`}
-                    alt={imageMeta[id] ?? title ?? 'Uploaded preview'}
-                    className="upload-preview-img"
-                  />
-                  <button
-                    type="button"
-                    className="btn sec"
-                    onClick={() => setImageIds((prev) => prev.filter((item) => item !== id))}
-                  >
-                    {t('profile.removeItem')}
-                  </button>
+          <div>
+            <h3 className="seller-form-section-title">3. Options &amp; Media</h3>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+              <div className="form-grid-2">
+                <div className="field">
+                  <label htmlFor="lst-img-alt">{t('catalogue.imageAltLabel')}</label>
+                  <input id="lst-img-alt" type="text" value={imageAlt} onChange={(e) => setImageAlt(e.target.value)} maxLength={250} />
                 </div>
-              ))}
-            </div>
-          )}
+                <div className="upload-dropzone">
+                  <label htmlFor="lst-img-file" style={{ fontSize: '0.86rem', fontWeight: 600 }}>
+                    {t('catalogue.uploadImageLabel')}
+                  </label>
+                  <input
+                    id="lst-img-file"
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    onChange={handleImageUpload}
+                    disabled={uploadingImage}
+                  />
+                  <small style={{ color: 'var(--mute)', fontSize: '0.78rem' }}>
+                    {uploadingImage ? t('app.loading') : `${imageIds.length} image(s) attached · JPG, PNG, WebP (max 10 MB)`}
+                  </small>
+                  {fieldErrors.images && <span className="field-error">{fieldErrors.images}</span>}
+                </div>
+              </div>
 
-          <div className="checkbox-field">
-            <input id="lst-activate" type="checkbox" checked={activateOnSave} onChange={(e) => setActivateOnSave(e.target.checked)} />
-            <label htmlFor="lst-activate">{t('catalogue.activateOnSave')}</label>
+              {imageIds.length > 0 && (
+                <div className="upload-preview-grid">
+                  {imageIds.map((id) => (
+                    <div key={id} className="upload-preview-card">
+                      <AuthImage
+                        src={`/api/media/${id}`}
+                        alt={imageMeta[id] ?? title ?? 'Uploaded preview'}
+                        className="upload-preview-img"
+                      />
+                      <button
+                        type="button"
+                        className="btn sec"
+                        onClick={() => setImageIds((prev) => prev.filter((item) => item !== id))}
+                      >
+                        {t('profile.removeItem')}
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              <div className="auth-inset-box">
+                <div className="checkbox-field">
+                  <input id="lst-activate" type="checkbox" checked={activateOnSave} onChange={(e) => setActivateOnSave(e.target.checked)} />
+                  <label htmlFor="lst-activate">{t('catalogue.activateOnSave')}</label>
+                </div>
+              </div>
+            </div>
           </div>
-          <div className="form-actions-row">
-            <button type="submit" className="btn pri" disabled={saving || uploadingImage}>
-              {saving ? t('app.loading') : editingId ? t('catalogue.saveChangesBtn') : t('catalogue.createSubmit')}
-            </button>
-            <button type="button" className="btn sec" onClick={closeForm}>
+
+          <div className="seller-form-footer">
+            <button type="button" className="btn-ghost" onClick={closeForm}>
               {t('mod.cancel')}
+            </button>
+            <button type="submit" className="btn" disabled={saving || uploadingImage}>
+              {saving ? t('app.loading') : editingId ? t('catalogue.saveChangesBtn') : t('catalogue.createSubmit')}
             </button>
           </div>
         </form>
       )}
 
       {!loading && listings.length === 0 && !formOpen && (
-        <div className="card" style={{ marginTop: '16px' }}>
-          <h2>{t('catalogue.emptyListingsHeading')}</h2>
-          <p className="muted">{t('catalogue.emptyListingsBody')}</p>
-          <button type="button" className="btn pri" onClick={openCreateForm}>
+        <div className="admin-empty-state" style={{ marginTop: '16px' }}>
+          <strong style={{ color: 'var(--ink)' }}>{t('catalogue.emptyListingsHeading')}</strong>
+          <span style={{ fontSize: '0.88rem' }}>{t('catalogue.emptyListingsBody')}</span>
+          <button type="button" className="btn" style={{ marginTop: '8px' }} onClick={openCreateForm}>
             + {t('catalogue.createSubmit')}
           </button>
         </div>
       )}
 
       {listings.length > 0 && (
-        <div className="card-grid" style={{ marginTop: '20px' }}>
+        <div className="seller-listings-grid">
           {listings.map((item) => {
             const catLabel = i18n.language === 'hi' && item.categoryNameHi ? item.categoryNameHi : item.categoryNameEn;
+            const statusTone =
+              item.status === 'ACTIVE' ? 'success' : item.status === 'PAUSED' ? 'warning' : 'neutral';
             return (
-              <article key={item.listingId} className="card seller-listing-card">
-                {item.firstImage ? (
-                  <div className="listing-card-media">
+              <article key={item.listingId} className="seller-item-card">
+                <div className="seller-item-media">
+                  {item.firstImage ? (
                     <AuthImage
                       src={item.firstImage.url}
                       alt={item.firstImage.altText || item.title}
-                      className="seller-listing-thumb"
                     />
-                  </div>
-                ) : (
-                  <div className="listing-card-media listing-card-placeholder" aria-hidden="true">
-                    <span>{catLabel}</span>
-                  </div>
-                )}
-                <div className="listing-meta-badges">
-                  <span className="badge">{item.status}</span>
-                  <span className="hero-badge">{catLabel}</span>
+                  ) : (
+                    <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <rect x="3" y="3" width="18" height="18" rx="2" />
+                      <circle cx="9" cy="9" r="2" />
+                      <path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21" />
+                    </svg>
+                  )}
                 </div>
-                <h2>{item.title}</h2>
-                <p className="muted">
-                  {item.type}
-                  {item.city ? ` · ${item.city}${item.state ? `, ${item.state}` : ''}` : ''}
-                </p>
-                <p>
-                  <strong>
-                    {item.priceMode === 'MASKED'
-                      ? t('catalogue.priceOnRequest')
-                      : `₹${item.priceMin ?? ''}${item.priceMax ? ` – ₹${item.priceMax}` : ''}`}
-                  </strong>
-                </p>
-                <div className="listing-card-actions">
-                  <Link className="btn sec" to={`/l/${item.listingId}`}>{t('catalogue.viewListing')}</Link>
-                  <button type="button" className="btn pri" onClick={() => populateEditForm(item)}>
-                    {t('catalogue.editBtn')}
-                  </button>
-                  {item.status === 'DRAFT' && (
-                    <button type="button" className="btn sec" onClick={() => void handleLifecycle(item.listingId, 'activate')}>
-                      {t('catalogue.activateBtn')}
+                <div className="seller-item-body">
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+                    <span className={`status-pill ${statusTone}`}>{item.status}</span>
+                    <span className="status-pill neutral">{catLabel}</span>
+                  </div>
+                  <h2 className="seller-item-title">{item.title}</h2>
+                  {item.description && <p className="seller-item-desc">{item.description}</p>}
+                  <span style={{ fontSize: '0.82rem', color: 'var(--mute)' }}>
+                    {item.type}
+                    {item.city ? ` · ${item.city}${item.state ? `, ${item.state}` : ''}` : ''}
+                  </span>
+                  <div style={{ marginTop: '2px' }}>
+                    {item.priceMode === 'MASKED' ? (
+                      <span className="result-price-pill">{t('catalogue.priceOnRequest')}</span>
+                    ) : (
+                      <strong style={{ fontSize: '0.96rem', color: 'var(--ink)' }}>
+                        ₹{item.priceMin ?? ''}{item.priceMax ? ` – ₹${item.priceMax}` : ''}
+                      </strong>
+                    )}
+                  </div>
+                </div>
+                <div className="seller-item-footer">
+                  <Link className="btn-ghost" style={{ minHeight: '36px', padding: '6px 10px' }} to={`/l/${item.listingId}`}>
+                    {t('catalogue.viewListing')}
+                  </Link>
+                  <div className="seller-item-footer-group">
+                    <button type="button" className="btn sec" style={{ minHeight: '36px', padding: '6px 12px' }} onClick={() => populateEditForm(item)}>
+                      {t('catalogue.editBtn')}
                     </button>
-                  )}
-                  {item.status === 'ACTIVE' && (
-                    <button type="button" className="btn sec" onClick={() => void handleLifecycle(item.listingId, 'pause')}>
-                      {t('catalogue.pauseBtn')}
+                    {item.status === 'DRAFT' && (
+                      <button type="button" className="btn sec" style={{ minHeight: '36px', padding: '6px 12px' }} onClick={() => void handleLifecycle(item.listingId, 'activate')}>
+                        {t('catalogue.activateBtn')}
+                      </button>
+                    )}
+                    {item.status === 'ACTIVE' && (
+                      <button type="button" className="btn sec" style={{ minHeight: '36px', padding: '6px 12px' }} onClick={() => void handleLifecycle(item.listingId, 'pause')}>
+                        {t('catalogue.pauseBtn')}
+                      </button>
+                    )}
+                    {item.status === 'PAUSED' && (
+                      <button type="button" className="btn sec" style={{ minHeight: '36px', padding: '6px 12px' }} onClick={() => void handleLifecycle(item.listingId, 'resume')}>
+                        {t('catalogue.resumeBtn')}
+                      </button>
+                    )}
+                    <button type="button" className="btn-danger-outline" style={{ minHeight: '36px', padding: '6px 12px' }} onClick={() => void handleLifecycle(item.listingId, 'delete')}>
+                      {t('catalogue.deleteBtn')}
                     </button>
-                  )}
-                  {item.status === 'PAUSED' && (
-                    <button type="button" className="btn sec" onClick={() => void handleLifecycle(item.listingId, 'resume')}>
-                      {t('catalogue.resumeBtn')}
-                    </button>
-                  )}
-                  <button type="button" className="btn danger-outline" onClick={() => void handleLifecycle(item.listingId, 'delete')}>
-                    {t('catalogue.deleteBtn')}
-                  </button>
+                  </div>
                 </div>
               </article>
             );
