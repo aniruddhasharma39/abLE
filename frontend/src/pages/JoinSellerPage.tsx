@@ -269,9 +269,27 @@ export default function JoinSellerPage() {
         </Link>
       </div>
       <h1 id="seller-heading" className="auth-page-title">{t('onboarding.sellerHeading')}</h1>
-      <p>
-        {t('onboarding.stepProgress', { step })} — {t('onboarding.statusLabel')}: <strong>{verificationState}</strong>
-      </p>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', marginBottom: '8px' }}>
+        <span style={{ fontSize: '0.88rem', color: 'var(--body)', fontWeight: 500 }}>
+          {t('onboarding.stepProgress', { step })}
+        </span>
+        <span className="draft-pill">{t('onboarding.statusLabel')}: {verificationState}</span>
+      </div>
+      <div className="stepper-bar" aria-hidden="true">
+        {[
+          { num: 1, label: '1. Basic Details' },
+          { num: 2, label: '2. Contact & Verify' },
+          { num: 3, label: '3. Review Draft' },
+        ].map((s) => (
+          <div
+            key={s.num}
+            className={`stepper-item${step === s.num ? ' is-active' : step > s.num ? ' is-done' : ''}`}
+          >
+            <div className="stepper-track" />
+            <span className="stepper-label">{s.label}</span>
+          </div>
+        ))}
+      </div>
       {Object.keys(errors).length > 0 && (
         <div ref={errorSummaryRef} tabIndex={-1} className="error-summary" role="alert">
           <h2>{t('auth.errorSummaryHeading')}</h2>
@@ -283,30 +301,34 @@ export default function JoinSellerPage() {
         </div>
       )}
       {statusMsg && <div className="status-banner" role="status">{statusMsg}</div>}
-      <form className="form-card" onSubmit={handleSubmit} noValidate>
+      <form className="auth-form-card" onSubmit={handleSubmit} noValidate>
         {step === 1 && (
           <>
             <div className="field">
               <label htmlFor="seller-name">{t('onboarding.displayName')}</label>
               <input id="seller-name" type="text" value={displayName} onChange={(e) => setDisplayName(e.target.value)} />
             </div>
-            <div className="field">
-              <label htmlFor="seller-dob">{t('onboarding.dob')}</label>
-              <input id="seller-dob" type="date" value={dob} onChange={(e) => setDob(e.target.value)} />
+            <div className="form-grid-2">
+              <div className="field">
+                <label htmlFor="seller-dob">{t('onboarding.dob')}</label>
+                <input id="seller-dob" type="date" value={dob} onChange={(e) => setDob(e.target.value)} />
+              </div>
+              <div className="field">
+                <label htmlFor="seller-gender">{t('onboarding.gender')}</label>
+                <input id="seller-gender" type="text" value={gender} onChange={(e) => setGender(e.target.value)} />
+              </div>
             </div>
-            <div className="field">
-              <label htmlFor="seller-gender">{t('onboarding.gender')}</label>
-              <input id="seller-gender" type="text" value={gender} onChange={(e) => setGender(e.target.value)} />
+            <div className="form-grid-2">
+              <div className="field">
+                <label htmlFor="seller-city">{t('onboarding.city')}</label>
+                <input id="seller-city" type="text" value={city} onChange={(e) => setCity(e.target.value)} />
+              </div>
+              <div className="field">
+                <label htmlFor="seller-state">{t('onboarding.state')}</label>
+                <input id="seller-state" type="text" value={state} onChange={(e) => setState(e.target.value)} />
+              </div>
             </div>
-            <div className="field">
-              <label htmlFor="seller-city">{t('onboarding.city')}</label>
-              <input id="seller-city" type="text" value={city} onChange={(e) => setCity(e.target.value)} />
-            </div>
-            <div className="field">
-              <label htmlFor="seller-state">{t('onboarding.state')}</label>
-              <input id="seller-state" type="text" value={state} onChange={(e) => setState(e.target.value)} />
-            </div>
-            <button type="button" onClick={handleStep1Next}>
+            <button type="button" className="btn auth-submit-btn" onClick={handleStep1Next}>
               {t('onboarding.saveAndContinue')}
             </button>
           </>
@@ -314,26 +336,26 @@ export default function JoinSellerPage() {
 
         {step === 2 && (
           <>
-            <div className="field">
-              <label htmlFor="seller-email">{t('auth.email')}</label>
-              <input id="seller-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
-            </div>
-            <div className="field">
-              <label htmlFor="seller-mobile">{t('onboarding.mobile')}</label>
-              <input id="seller-mobile" type="tel" value={mobile} onChange={(e) => setMobile(e.target.value)} />
+            <div className="form-grid-2">
+              <div className="field">
+                <label htmlFor="seller-email">{t('auth.email')}</label>
+                <input id="seller-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
+              </div>
+              <div className="field">
+                <label htmlFor="seller-mobile">{t('onboarding.mobile')}</label>
+                <input id="seller-mobile" type="tel" value={mobile} onChange={(e) => setMobile(e.target.value)} />
+              </div>
             </div>
             {!window.localStorage.getItem('divyang_token') && (
-              <>
-                <div className="field">
-                  <button type="button" onClick={handleRequestOtp}>
-                    {t('onboarding.requestOtp')}
-                  </button>
-                </div>
+              <div className="otp-inline-row">
                 <div className="field">
                   <label htmlFor="seller-otp">{t('onboarding.otpLabel')}</label>
                   <input id="seller-otp" type="text" value={otpCode} onChange={(e) => setOtpCode(e.target.value)} />
                 </div>
-              </>
+                <button type="button" className="btn sec" onClick={handleRequestOtp}>
+                  {t('onboarding.requestOtp')}
+                </button>
+              </div>
             )}
             <div className="field">
               <label htmlFor="seller-password">{t('auth.password')}</label>
@@ -344,7 +366,7 @@ export default function JoinSellerPage() {
               <label htmlFor="seller-managed">{t('onboarding.managedBy')}</label>
             </div>
             {managedByFlag && (
-              <>
+              <div className="form-grid-2">
                 <div className="field">
                   <label htmlFor="mgr-name">{t('onboarding.managerName')}</label>
                   <input id="mgr-name" type="text" value={managerName} onChange={(e) => setManagerName(e.target.value)} />
@@ -357,10 +379,10 @@ export default function JoinSellerPage() {
                   <label htmlFor="mgr-mob">{t('onboarding.managerMobile')}</label>
                   <input id="mgr-mob" type="tel" value={managerMobile} onChange={(e) => setManagerMobile(e.target.value)} />
                 </div>
-              </>
+              </div>
             )}
             {!window.localStorage.getItem('divyang_token') && captcha && (
-              <>
+              <div className="auth-inset-box">
                 <div className="field">
                   <label htmlFor="seller-captcha">
                     {t('auth.captchaLabel', { a: captcha.promptParams.a, b: captcha.promptParams.b })}
@@ -371,34 +393,40 @@ export default function JoinSellerPage() {
                   <input id="seller-consent" type="checkbox" checked={consentAccount} onChange={(e) => setConsentAccount(e.target.checked)} />
                   <label htmlFor="seller-consent">{t('onboarding.consentAccount')}</label>
                 </div>
-              </>
+              </div>
             )}
-            <div className="field" style={{ display: 'flex', gap: '8px' }}>
-              <button type="button" onClick={() => setStep(1)}>
-                {t('onboarding.back')}
+            <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+              <button type="button" className="btn sec" onClick={() => setStep(1)}>
+                ← {t('onboarding.back')}
               </button>
-              <button type="submit">{t('onboarding.submitSellerDraft')}</button>
+              <button type="submit" className="btn" style={{ flex: 1 }}>
+                {t('onboarding.submitSellerDraft')}
+              </button>
             </div>
           </>
         )}
 
         {step === 3 && (
-          <div>
-            <h2>{t('onboarding.draftSummary')}</h2>
-            <p>
-              <strong>{t('onboarding.displayName')}:</strong> {displayName}
-            </p>
-            <p>
-              <strong>{t('onboarding.city')}:</strong> {city}, {state}
-            </p>
-            <p>
-              <strong>{t('onboarding.statusLabel')}:</strong> {verificationState}
-            </p>
-            <div className="field" style={{ display: 'flex', gap: '8px', marginTop: '12px' }}>
-              <button type="button" onClick={() => setStep(2)}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+            <h2 style={{ margin: 0 }}>{t('onboarding.draftSummary')}</h2>
+            <div className="auth-inset-box">
+              <p style={{ margin: 0 }}>
+                <strong>{t('onboarding.displayName')}:</strong> {displayName}
+              </p>
+              <p style={{ margin: 0 }}>
+                <strong>{t('onboarding.city')}:</strong> {city}, {state}
+              </p>
+              <p style={{ margin: 0 }}>
+                <strong>{t('onboarding.statusLabel')}:</strong> {verificationState}
+              </p>
+            </div>
+            <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', marginTop: '4px' }}>
+              <button type="button" className="btn sec" onClick={() => setStep(2)}>
                 {t('onboarding.editDetails')}
               </button>
-              <Link to="/seller/verification">{t('onboarding.continueToUdid')}</Link>
+              <Link to="/seller/verification" className="btn" style={{ flex: 1 }}>
+                {t('onboarding.continueToUdid')} →
+              </Link>
             </div>
           </div>
         )}

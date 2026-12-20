@@ -1,4 +1,5 @@
 import { Component, Suspense, lazy, useEffect, useRef, useState, type ComponentType, type ErrorInfo, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { BrowserRouter, Link, NavLink, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
@@ -121,192 +122,269 @@ function HomePage() {
   const { t, i18n } = useTranslation();
   const [items, setItems] = useState<StripListing[]>([]);
 
-    useEffect(() => {
-      void apiFetch<{ items: StripListing[] }>('/search?page=1')
-        .then((res) => setItems(res.items.slice(0, 20)))
-        .catch(() => {});
-    }, []);
+  useEffect(() => {
+    void apiFetch<{ items: StripListing[] }>('/search?page=1')
+      .then((res) => setItems(res.items.slice(0, 12)))
+      .catch(() => {});
+  }, []);
 
-    const stripItems = items.slice(0, 10);
+  const spotlightItems = items.slice(0, 4);
+  const catalogItems = items.slice(0, 8);
 
-    return (
-      <section aria-labelledby="home-heading">
-        <div className="home-brand-intro">
-          <h1 id="home-heading" className="home-brand-h1">
-            {t('home.brandHeading')}
+  return (
+    <section aria-labelledby="home-heading">
+      <div className="hero-editorial">
+        <div>
+          <span className="hero-eyebrow">✓ Verified Divyangjan Marketplace</span>
+          <h1 id="home-heading" className="hero-title">
+            Discover Verified Divyangjan Talent &amp; Craft
           </h1>
-          <p className="home-tagline-cursive">{t('app.tagline')}</p>
-        </div>
-
-        <h2 id="this-week-heading" style={{ marginTop: '14px', marginBottom: '12px' }}>{t('home.thisWeek')}</h2>
-        <div className="strip" role="region" aria-labelledby="this-week-heading" tabIndex={0}>
-          {stripItems.map((item, idx) => (
-            <Link
-              key={item.listingId}
-              to={`/l/${item.listingId}`}
-              className="tile tile-card tile-strip"
-            >
-              <div
-                className="tile-media"
-                style={{
-                  background: `linear-gradient(145deg, ${TILE_COLORS[idx % 5]}, ${TILE_COLORS[(idx + 2) % 5]})`,
-                }}
-              >
-                {item.firstImage ? (
-                  <AuthImage
-                    src={item.firstImage.url}
-                    alt=""
-                    loading={idx < 6 ? 'eager' : 'lazy'}
-                    className="tile-photo"
-                  />
-                ) : (
-                  <span className="tile-fallback-tag">
-                    {i18n.language === 'hi' && item.categoryNameHi ? item.categoryNameHi : item.categoryNameEn ?? ''}
-                  </span>
-                )}
-              </div>
-              <div className="tile-body">
-                <b className="tile-title-link">{item.title}</b>
-                <span className="tile-sub">{item.sellerName}</span>
-                <span className="ver tile-price">
-                  {item.priceLabel}
-                </span>
-              </div>
+          <p className="hero-subtitle">
+            Connect directly with verified artisans, creators, and service providers across India — transparent, accessible, and built on trust.
+          </p>
+          <div className="hero-cta-row">
+            <Link to="/search" className="btn">
+              Explore Talent
             </Link>
-          ))}
+            <Link to="/join" className="btn o">
+              Join Prism
+            </Link>
+          </div>
         </div>
 
-        {items.length > 0 && (
-          <div style={{ marginTop: '36px' }}>
-            <div className="page-head-actions" style={{ marginBottom: '12px' }}>
-              <h2 id="featured-marketplace-heading">{t('home.featuredCatalogHeading')}</h2>
-              <Link to="/search" className="btn sec">
-                {t('home.browseAllBtn')}
-              </Link>
-            </div>
-            <div className="grid" aria-labelledby="featured-marketplace-heading">
-              {items.map((item, idx) => (
-                <article key={`grid-${item.listingId}`} className="tile tile-card">
-                  <Link
-                    to={`/l/${item.listingId}`}
-                    className="tile-media"
+        <aside className="hero-spotlight" aria-labelledby="this-week-heading">
+          <div className="hero-spotlight-head">
+            <h2 id="this-week-heading">{t('home.thisWeek')}</h2>
+            <Link to="/search" style={{ fontSize: '0.84rem', fontWeight: 600, textDecoration: 'none' }}>
+              View all →
+            </Link>
+          </div>
+          {spotlightItems.length > 0 ? (
+            <div className="hero-spotlight-grid">
+              {spotlightItems.map((item, idx) => (
+                <Link key={item.listingId} to={`/l/${item.listingId}`} className="spotlight-mini-card">
+                  <div
+                    className="spotlight-mini-media"
                     style={{
                       background: `linear-gradient(145deg, ${TILE_COLORS[idx % 5]}, ${TILE_COLORS[(idx + 2) % 5]})`,
                     }}
                   >
                     {item.firstImage ? (
-                      <AuthImage
-                        src={item.firstImage.url}
-                        alt={item.firstImage.altText || item.title}
-                        loading={idx < 8 ? 'eager' : 'lazy'}
-                        className="tile-photo"
-                      />
+                      <AuthImage src={item.firstImage.url} alt="" loading="eager" className="tile-photo" />
                     ) : (
                       <span className="tile-fallback-tag">
                         {i18n.language === 'hi' && item.categoryNameHi ? item.categoryNameHi : item.categoryNameEn ?? ''}
                       </span>
                     )}
-                  </Link>
-                  <div className="tile-body">
-                    <Link to={`/l/${item.listingId}`} className="tile-title-link">
-                      {item.title}
-                    </Link>
-                    <span className="tile-sub">
-                      {(i18n.language === 'hi' && item.categoryNameHi ? item.categoryNameHi : item.categoryNameEn) ?? ''}
-                      {item.city ? ` · ${item.city}` : ''}
-                    </span>
-                    <span className="ver tile-price">{item.priceLabel}</span>
-                    {item.sellerSlug ? (
-                      <Link to={`/s/${item.sellerSlug}`} className="tile-seller-link">
-                        {item.sellerName}
-                      </Link>
-                    ) : (
-                      <span className="tile-sub">{item.sellerName}</span>
-                    )}
                   </div>
-                </article>
+                  <div className="spotlight-mini-body">
+                    <span className="spotlight-mini-title">{item.title}</span>
+                    <span className="spotlight-mini-meta">{item.sellerName}</span>
+                  </div>
+                </Link>
               ))}
             </div>
+          ) : (
+            <div className="hero-spotlight-grid">
+              {[0, 1, 2, 3].map((i) => (
+                <div key={i} className="skeleton-card">
+                  <div className="skeleton-shimmer" style={{ height: '92px' }} />
+                  <div style={{ padding: '10px', display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                    <div className="skeleton-shimmer skeleton-line w-75" />
+                    <div className="skeleton-shimmer skeleton-line w-50" />
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+          <div className="hero-trust-stats">
+            <div className="trust-stat">
+              <strong>UDID</strong>
+              <span>Verified sellers</span>
+            </div>
+            <div className="trust-stat">
+              <strong>Direct</strong>
+              <span>Zero middlemen</span>
+            </div>
+            <div className="trust-stat">
+              <strong>Bilingual</strong>
+              <span>EN &amp; हिन्दी</span>
+            </div>
           </div>
-        )}
+        </aside>
+      </div>
 
-        <div className="card-grid" style={{ marginTop: '28px' }}>
-          <article className="card">
-            <h2>{t('home.buyerCardTitle')}</h2>
-            <p className="m" style={{ marginTop: 0 }}>{t('home.buyerCardBody')}</p>
-            <Link to="/join/buyer" className="btn">
-              {t('nav.joinBuyer')}
-            </Link>
-          </article>
-          <article className="card">
-            <h2>{t('home.sellerCardTitle')}</h2>
-            <p className="m" style={{ marginTop: 0 }}>{t('home.sellerCardBody')}</p>
-            <Link to="/join/seller" className="btn o">
-              {t('nav.joinSeller')}
-            </Link>
-          </article>
+      <div className="trust-bar" aria-label="How Prism works">
+        <div className="trust-step">
+          <span className="trust-step-num">1</span>
+          <div>
+            <strong>Browse Verified Profiles</strong>
+            <span>Discover trusted artisans and service providers by category or city.</span>
+          </div>
         </div>
-      </section>
-    );
+        <div className="trust-step">
+          <span className="trust-step-num">2</span>
+          <div>
+            <strong>Send Direct Inquiries</strong>
+            <span>Share individual or corporate bulk requirements with no commission fees.</span>
+          </div>
+        </div>
+        <div className="trust-step">
+          <span className="trust-step-num">3</span>
+          <div>
+            <strong>Transact Directly</strong>
+            <span>Agree on pricing, customization, and delivery directly with the creator.</span>
+          </div>
+        </div>
+      </div>
+
+      {catalogItems.length > 0 && (
+        <div style={{ marginTop: '36px' }}>
+          <div className="page-head-actions" style={{ marginBottom: '16px' }}>
+            <h2 id="featured-marketplace-heading">{t('home.featuredCatalogHeading')}</h2>
+            <Link to="/search" className="btn sec">
+              {t('home.browseAllBtn')}
+            </Link>
+          </div>
+          <div className="grid" aria-labelledby="featured-marketplace-heading">
+            {catalogItems.map((item, idx) => (
+              <article key={`grid-${item.listingId}`} className="tile tile-card">
+                <Link
+                  to={`/l/${item.listingId}`}
+                  className="tile-media"
+                  style={{
+                    background: `linear-gradient(145deg, ${TILE_COLORS[idx % 5]}, ${TILE_COLORS[(idx + 2) % 5]})`,
+                  }}
+                >
+                  {item.firstImage ? (
+                    <AuthImage
+                      src={item.firstImage.url}
+                      alt={item.firstImage.altText || item.title}
+                      loading={idx < 4 ? 'eager' : 'lazy'}
+                      className="tile-photo"
+                    />
+                  ) : (
+                    <span className="tile-fallback-tag">
+                      {i18n.language === 'hi' && item.categoryNameHi ? item.categoryNameHi : item.categoryNameEn ?? ''}
+                    </span>
+                  )}
+                </Link>
+                <div className="tile-body">
+                  <Link to={`/l/${item.listingId}`} className="tile-title-link">
+                    {item.title}
+                  </Link>
+                  <span className="tile-sub">
+                    {(i18n.language === 'hi' && item.categoryNameHi ? item.categoryNameHi : item.categoryNameEn) ?? ''}
+                    {item.city ? ` · ${item.city}` : ''}
+                  </span>
+                  <span className="ver tile-price">{item.priceLabel}</span>
+                  {item.sellerSlug ? (
+                    <Link to={`/s/${item.sellerSlug}`} className="tile-seller-link">
+                      {item.sellerName}
+                    </Link>
+                  ) : (
+                    <span className="tile-sub">{item.sellerName}</span>
+                  )}
+                </div>
+              </article>
+            ))}
+          </div>
+        </div>
+      )}
+
+      <div className="onboard-grid">
+        <article className="onboard-card">
+          <div className="onboard-icon" aria-hidden="true">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z" />
+              <path d="M3 6h18" />
+              <path d="M16 10a4 4 0 0 1-8 0" />
+            </svg>
+          </div>
+          <h2>{t('home.buyerCardTitle')}</h2>
+          <p>{t('home.buyerCardBody')}</p>
+          <ul className="onboard-benefits">
+            <li>Browse UDID-verified crafts &amp; services</li>
+            <li>Send individual or corporate bulk inquiries</li>
+            <li>Transparent pricing with direct contact</li>
+          </ul>
+          <Link to="/join/buyer" className="btn">
+            {t('nav.joinBuyer')}
+          </Link>
+        </article>
+        <article className="onboard-card">
+          <div className="onboard-icon seller" aria-hidden="true">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2z" />
+            </svg>
+          </div>
+          <h2>{t('home.sellerCardTitle')}</h2>
+          <p>{t('home.sellerCardBody')}</p>
+          <ul className="onboard-benefits">
+            <li>Showcase products and services for free</li>
+            <li>Receive verified buyer inquiries directly</li>
+            <li>Full control over your profile &amp; privacy</li>
+          </ul>
+          <Link to="/join/seller" className="btn o">
+            {t('nav.joinSeller')}
+          </Link>
+        </article>
+      </div>
+    </section>
+  );
 }
 
 const JoinHubPage = lazy(async () => ({
   default: function JoinHubPage() {
     const { t } = useTranslation();
-    const [track, setTrack] = useState<'seller' | 'buyer'>('seller');
+    const [track, setTrack] = useState<'seller' | 'buyer'>('buyer');
     return (
       <section aria-labelledby="join-hub-heading">
-        <div className="form-card">
-          <h1 id="join-hub-heading" style={{ fontSize: '2rem' }}>
+        <div className="join-hub-card">
+          <h1 id="join-hub-heading" style={{ fontSize: 'clamp(1.75rem, 3vw, 2.25rem)', marginBottom: '6px' }}>
             {t('nav.join')} Prism
           </h1>
-          <div
-            style={{
-              display: 'grid',
-              gridTemplateColumns: '1fr 1fr',
-              background: 'var(--bg)',
-              border: '1px solid var(--line)',
-              borderRadius: '99px',
-              padding: '4px',
-              margin: '16px 0',
-            }}
-          >
+          <p style={{ color: 'var(--body)', margin: 0 }}>
+            Choose how you would like to participate in the verified Divyangjan marketplace.
+          </p>
+
+          <div className="join-hub-grid" role="group" aria-label="Choose account type">
             <button
               type="button"
+              className="join-select-card"
               onClick={() => setTrack('buyer')}
               aria-pressed={track === 'buyer'}
-              style={{
-                borderRadius: '99px',
-                background: track === 'buyer' ? 'var(--ink)' : 'transparent',
-                color: track === 'buyer' ? 'var(--bg)' : 'var(--mute)',
-                fontWeight: 600,
-              }}
             >
-              {t('inquiries.individual')} / {t('home.buyerCardTitle')}
+              <div className="onboard-icon" aria-hidden="true">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z" />
+                  <path d="M3 6h18" />
+                </svg>
+              </div>
+              <strong>{t('inquiries.individual')} / {t('home.buyerCardTitle')}</strong>
+              <p>{t('home.buyerCardBody')}</p>
             </button>
             <button
               type="button"
+              className="join-select-card"
               onClick={() => setTrack('seller')}
               aria-pressed={track === 'seller'}
-              style={{
-                borderRadius: '99px',
-                background: track === 'seller' ? 'var(--ink)' : 'transparent',
-                color: track === 'seller' ? 'var(--bg)' : 'var(--mute)',
-                fontWeight: 600,
-              }}
             >
-              {t('home.sellerCardTitle')}
+              <div className="onboard-icon seller" aria-hidden="true">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2z" />
+                </svg>
+              </div>
+              <strong>{t('home.sellerCardTitle')}</strong>
+              <p>{t('home.sellerCardBody')}</p>
             </button>
           </div>
-          <p className="m">
-            {track === 'buyer' ? t('home.buyerCardBody') : t('home.sellerCardBody')}
-          </p>
+
           <Link
             to={track === 'buyer' ? '/join/buyer' : '/join/seller'}
-            className="btn"
-            style={{ width: '100%', marginTop: '16px' }}
+            className="btn auth-submit-btn"
           >
-            {track === 'buyer' ? t('nav.joinBuyer') : t('nav.joinSeller')}
+            {track === 'buyer' ? t('nav.joinBuyer') : t('nav.joinSeller')} →
           </Link>
         </div>
       </section>
@@ -337,14 +415,42 @@ const AdminAnalyticsPage = lazyWithRetry(() => import('./pages/AdminAnalyticsPag
 const AdminAuditLogsPage = lazyWithRetry(() => import('./pages/AdminAuditLogsPage'));
 const AccountPage = lazyWithRetry(() => import('./pages/AccountPage'));
 
+function LegalQuickNav() {
+  const { t } = useTranslation();
+  return (
+    <nav className="legal-quick-nav" aria-label="Trust and legal documents">
+      <NavLink to="/accessibility">{t('nav.accessibility')}</NavLink>
+      <NavLink to="/terms">{t('footer.terms')}</NavLink>
+      <NavLink to="/privacy">{t('footer.privacy')}</NavLink>
+      <NavLink to="/grievance">{t('footer.grievance')}</NavLink>
+    </nav>
+  );
+}
+
 const AccessibilityPage = lazy(async () => ({
   default: function AccessibilityPage() {
     const { t } = useTranslation();
     return (
-      <section aria-labelledby="a11y-heading">
-        <h1 id="a11y-heading">{t('accessibility.heading')}</h1>
-        <p>{t('accessibility.conformance')}</p>
-        <p>{t('accessibility.feedback')}</p>
+      <section aria-labelledby="a11y-heading" className="legal-shell">
+        <span className="hero-eyebrow">Trust &amp; Legal</span>
+        <h1 id="a11y-heading" className="legal-title">{t('accessibility.heading')}</h1>
+        <p className="legal-updated">Last updated: December 2026</p>
+        <LegalQuickNav />
+        <article className="legal-card">
+          <section className="legal-section">
+            <h2>Conformance &amp; Standards</h2>
+            <p>{t('accessibility.conformance')}</p>
+            <ul className="legal-list">
+              <li>Full keyboard navigation and visible focus indicators across all interactive elements.</li>
+              <li>Built-in Light, Dark, and High Contrast (WCAG 2.1 AA/AAA) color themes.</li>
+              <li>Adjustable text scaling (Normal, Large, Extra Large) and bilingual English / हिन्दी support.</li>
+            </ul>
+          </section>
+          <section className="legal-section">
+            <h2>Feedback &amp; Assistance</h2>
+            <p>{t('accessibility.feedback')}</p>
+          </section>
+        </article>
       </section>
     );
   },
@@ -354,9 +460,42 @@ const LegalPage = lazy(async () => ({
   default: function LegalPage({ kind }: { kind: 'terms' | 'privacy' | 'grievance' }) {
     const { t } = useTranslation();
     return (
-      <section aria-labelledby="legal-heading">
-        <h1 id="legal-heading">{t(`legal.${kind}Heading`)}</h1>
-        <p>{t(`legal.${kind}Body`)}</p>
+      <section aria-labelledby="legal-heading" className="legal-shell">
+        <span className="hero-eyebrow">Trust &amp; Legal</span>
+        <h1 id="legal-heading" className="legal-title">{t(`legal.${kind}Heading`)}</h1>
+        <p className="legal-updated">Last updated: December 2026</p>
+        <LegalQuickNav />
+        <article className="legal-card">
+          <section className="legal-section">
+            <h2>Overview</h2>
+            <p>{t(`legal.${kind}Body`)}</p>
+          </section>
+          {kind === 'grievance' ? (
+            <div className="grievance-contact-card">
+              <div className="grievance-row">
+                <strong>Officer Status</strong>
+                <span>Contact details will be published prior to launch</span>
+              </div>
+              <div className="grievance-row">
+                <strong>Expected Response SLA</strong>
+                <span>Acknowledgement within 48 hours · Resolution within 15 working days</span>
+              </div>
+              <div className="grievance-row">
+                <strong>Scope</strong>
+                <span>Accessibility barriers, content moderation appeals, privacy requests, and account disputes</span>
+              </div>
+            </div>
+          ) : (
+            <section className="legal-section">
+              <h2>Key Principles</h2>
+              <ul className="legal-list">
+                <li>Prism operates as a discovery and introduction platform connecting verified Divyangjan creators with buyers.</li>
+                <li>All payments, pricing agreements, and deliveries are handled directly between buyer and seller offline.</li>
+                <li>Personal verification documents (such as UDID records) are stored securely and never displayed publicly.</li>
+              </ul>
+            </section>
+          )}
+        </article>
       </section>
     );
   },
@@ -394,6 +533,7 @@ function AppHeader({
   const location = useLocation();
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
   const [notifications, setNotifications] = useState<NotifItem[]>([]);
   const [pendingInquiryCount, setPendingInquiryCount] = useState(0);
   const [meInfo, setMeInfo] = useState<{ displayName: string; avatarUrl: string | null } | null>(null);
@@ -465,10 +605,20 @@ function AppHeader({
   }, [session.isLoggedIn, session.userId, isSeller, location.pathname]);
 
   useEffect(() => {
+    if (!menuOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [menuOpen]);
+
+  useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         setSettingsOpen(false);
         setNotifOpen(false);
+        setMenuOpen(false);
       }
     };
     const onClick = (e: MouseEvent) => {
@@ -484,24 +634,6 @@ function AppHeader({
       document.removeEventListener('mousedown', onClick);
     };
   }, []);
-
-  const toggleLanguage = () => {
-    const nextLng = i18n.language === 'hi' ? 'en' : 'hi';
-    void i18n.changeLanguage(nextLng);
-  };
-
-  const cycleTextSize = () => {
-    const order: TextSize[] = ['normal', 'large', 'xlarge'];
-    const idx = order.indexOf(textSize);
-    setTextSize(order[(idx + 1) % order.length]!);
-  };
-
-  const sizeLabel =
-    textSize === 'normal'
-      ? t('nav.textNormal')
-      : textSize === 'large'
-        ? t('nav.textLarge')
-        : t('nav.textXLarge');
 
   return (
     <div ref={headerRef} className="header-sticky-host">
@@ -620,75 +752,251 @@ function AppHeader({
               )}
             </Link>
           ) : (
-            <Link to="/login" className="ib">
+            <Link to="/login" className="ib header-login-btn">
               {t('nav.login')}
             </Link>
           )}
+
+          <button
+            type="button"
+            className="ib header-menu-btn"
+            aria-label="Open navigation menu"
+            aria-expanded={menuOpen}
+            onClick={() => {
+              setMenuOpen((p) => !p);
+              setSettingsOpen(false);
+              setNotifOpen(false);
+            }}
+          >
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              {menuOpen ? (
+                <>
+                  <path d="M18 6 6 18" />
+                  <path d="m6 6 12 12" />
+                </>
+              ) : (
+                <>
+                  <path d="M4 6h16" />
+                  <path d="M4 12h16" />
+                  <path d="M4 18h16" />
+                </>
+              )}
+            </svg>
+          </button>
         </div>
       </header>
 
       {settingsOpen && (
-        <div className="pop" role="dialog" aria-label="Display and language settings">
-          <button type="button" className="pop-row" onClick={toggleLanguage}>
-            <strong>{t('nav.languageLabel')}</strong>
-            <span>{i18n.language === 'hi' ? t('nav.switchToEnglish') : t('nav.switchToHindi')}</span>
-          </button>
-          <button type="button" className="pop-row" onClick={() => setHighContrast((p) => !p)}>
-            <strong>{t('nav.highContrast')}</strong>
-            <span>{highContrast ? 'On' : 'Off'}</span>
-          </button>
-          <button type="button" className="pop-row" onClick={() => setDarkMode((p) => !p)}>
-            <strong>{t('nav.darkMode')}</strong>
-            <span>{darkMode ? 'On' : 'Off'}</span>
-          </button>
-          <button type="button" className="pop-row" onClick={cycleTextSize}>
-            <strong>{t('nav.textSizeLabel')}</strong>
-            <span>{sizeLabel}</span>
-          </button>
-          {session.isLoggedIn && (
+        <div className="pop a11y-pop" role="dialog" aria-label="Display and language settings">
+          <div className="a11y-section">
+            <span className="a11y-label">{t('nav.languageLabel')}</span>
+            <div className="segmented-control" role="group" aria-label={t('nav.languageLabel')}>
+              <button
+                type="button"
+                aria-pressed={i18n.language !== 'hi'}
+                onClick={() => void i18n.changeLanguage('en')}
+              >
+                English
+              </button>
+              <button
+                type="button"
+                aria-pressed={i18n.language === 'hi'}
+                onClick={() => void i18n.changeLanguage('hi')}
+              >
+                हिन्दी
+              </button>
+            </div>
+          </div>
+
+          <div className="a11y-section">
+            <div className="switch-row" onClick={() => setHighContrast((p) => !p)}>
+              <span className="switch-row-label">{t('nav.highContrast')}</span>
+              <button
+                type="button"
+                role="switch"
+                className="pill-switch"
+                aria-checked={highContrast}
+                aria-label={t('nav.highContrast')}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setHighContrast((p) => !p);
+                }}
+              >
+                <span className="pill-switch-thumb" aria-hidden="true" />
+              </button>
+            </div>
+
+            <div className="switch-row" onClick={() => setDarkMode((p) => !p)}>
+              <span className="switch-row-label">{t('nav.darkMode')}</span>
+              <button
+                type="button"
+                role="switch"
+                className="pill-switch"
+                aria-checked={darkMode}
+                aria-label={t('nav.darkMode')}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setDarkMode((p) => !p);
+                }}
+              >
+                <span className="pill-switch-thumb" aria-hidden="true" />
+              </button>
+            </div>
+          </div>
+
+          <div className="a11y-section">
+            <span className="a11y-label">{t('nav.textSizeLabel')}</span>
+            <div className="segmented-control cols-3" role="group" aria-label={t('nav.textSizeLabel')}>
+              <button
+                type="button"
+                aria-pressed={textSize === 'normal'}
+                onClick={() => setTextSize('normal')}
+              >
+                A-
+              </button>
+              <button
+                type="button"
+                aria-pressed={textSize === 'large'}
+                onClick={() => setTextSize('large')}
+              >
+                Normal
+              </button>
+              <button
+                type="button"
+                aria-pressed={textSize === 'xlarge'}
+                onClick={() => setTextSize('xlarge')}
+              >
+                A+
+              </button>
+            </div>
+          </div>
+
+          {(session.isLoggedIn || isSeller || isAdmin) && (
             <>
-              <Link to="/account" className="pop-row" onClick={() => setSettingsOpen(false)}>
-                <span>{t('nav.accountProfile')}</span>
-              </Link>
-              <Link to="/settings/consent" className="pop-row" onClick={() => setSettingsOpen(false)}>
-                <span>{t('nav.consentSettings')}</span>
-              </Link>
-              <Link to="/settings/notifications" className="pop-row" onClick={() => setSettingsOpen(false)}>
-                <span>{t('nav.notificationSettings')}</span>
-              </Link>
-            </>
-          )}
-          {isSeller && (
-            <>
-              <Link to="/seller/profile" className="pop-row" onClick={() => setSettingsOpen(false)}>
-                <span>{t('nav.sellerProfile')}</span>
-              </Link>
-              <Link to="/seller/verification" className="pop-row" onClick={() => setSettingsOpen(false)}>
-                <span>{t('nav.sellerVerification')}</span>
-              </Link>
-              <Link to="/seller/inquiries" className="pop-row" onClick={() => setSettingsOpen(false)}>
-                <span>{t('nav.sellerInquiries')}</span>
-              </Link>
-            </>
-          )}
-          {isAdmin && (
-            <>
-              <Link to="/admin/moderation" className="pop-row" onClick={() => setSettingsOpen(false)}>
-                <span>{t('nav.adminModeration')}</span>
-              </Link>
-              <Link to="/admin/users" className="pop-row" onClick={() => setSettingsOpen(false)}>
-                <span>{t('nav.adminUsers')}</span>
-              </Link>
-              <Link to="/admin/analytics" className="pop-row" onClick={() => setSettingsOpen(false)}>
-                <span>{t('nav.adminAnalytics')}</span>
-              </Link>
-              <Link to="/admin/audit-logs" className="pop-row" onClick={() => setSettingsOpen(false)}>
-                <span>{t('nav.adminAuditLogs')}</span>
-              </Link>
+              <hr className="a11y-divider" />
+              <div className="a11y-links">
+                {session.isLoggedIn && (
+                  <>
+                    <Link to="/account" onClick={() => setSettingsOpen(false)}>
+                      {t('nav.accountProfile')}
+                    </Link>
+                    <Link to="/settings/consent" onClick={() => setSettingsOpen(false)}>
+                      {t('nav.consentSettings')}
+                    </Link>
+                    <Link to="/settings/notifications" onClick={() => setSettingsOpen(false)}>
+                      {t('nav.notificationSettings')}
+                    </Link>
+                  </>
+                )}
+                {isSeller && (
+                  <>
+                    <Link to="/seller/profile" onClick={() => setSettingsOpen(false)}>
+                      {t('nav.sellerProfile')}
+                    </Link>
+                    <Link to="/seller/verification" onClick={() => setSettingsOpen(false)}>
+                      {t('nav.sellerVerification')}
+                    </Link>
+                    <Link to="/seller/inquiries" onClick={() => setSettingsOpen(false)}>
+                      {t('nav.sellerInquiries')}
+                    </Link>
+                  </>
+                )}
+                {isAdmin && (
+                  <>
+                    <Link to="/admin/moderation" onClick={() => setSettingsOpen(false)}>
+                      {t('nav.adminModeration')}
+                    </Link>
+                    <Link to="/admin/users" onClick={() => setSettingsOpen(false)}>
+                      {t('nav.adminUsers')}
+                    </Link>
+                    <Link to="/admin/analytics" onClick={() => setSettingsOpen(false)}>
+                      {t('nav.adminAnalytics')}
+                    </Link>
+                    <Link to="/admin/audit-logs" onClick={() => setSettingsOpen(false)}>
+                      {t('nav.adminAuditLogs')}
+                    </Link>
+                  </>
+                )}
+              </div>
             </>
           )}
         </div>
       )}
+
+      {menuOpen &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            className="mobile-drawer-backdrop"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Mobile navigation"
+            onClick={() => setMenuOpen(false)}
+          >
+            <div className="mobile-drawer" onClick={(e) => e.stopPropagation()}>
+              <div className="mobile-drawer-head">
+                <strong style={{ fontFamily: 'var(--font-display)', fontSize: '1.1rem' }}>Prism</strong>
+                <button
+                  type="button"
+                  className="ib"
+                  aria-label="Close navigation menu"
+                  onClick={() => setMenuOpen(false)}
+                >
+                  ✕
+                </button>
+              </div>
+              <nav className="mobile-drawer-nav" aria-label="Mobile menu">
+                <NavLink to="/" end onClick={() => setMenuOpen(false)}>
+                  {t('nav.home')}
+                </NavLink>
+                <NavLink to="/search" onClick={() => setMenuOpen(false)}>
+                  {t('nav.discover')}
+                </NavLink>
+                {!session.isLoggedIn && (
+                  <>
+                    <NavLink to="/join" onClick={() => setMenuOpen(false)}>
+                      {t('nav.join')}
+                    </NavLink>
+                    <Link
+                      to="/login"
+                      className="btn"
+                      style={{ marginTop: '12px', justifyContent: 'center' }}
+                      onClick={() => setMenuOpen(false)}
+                    >
+                      {t('nav.login')}
+                    </Link>
+                  </>
+                )}
+                {isBuyer && (
+                  <NavLink to="/buyer/inquiries" onClick={() => setMenuOpen(false)}>
+                    {t('nav.buyerInquiries')}
+                  </NavLink>
+                )}
+                {isSeller && (
+                  <>
+                    <NavLink to="/seller/listings" onClick={() => setMenuOpen(false)}>
+                      {t('nav.sellerListings')}
+                    </NavLink>
+                    <NavLink to="/seller/inquiries" onClick={() => setMenuOpen(false)}>
+                      {t('nav.inquiriesTab')}
+                    </NavLink>
+                  </>
+                )}
+                {isAdmin && (
+                  <>
+                    <NavLink to="/admin/verifications" onClick={() => setMenuOpen(false)}>
+                      {t('admin.navApprovals')}
+                    </NavLink>
+                    <NavLink to="/admin/moderation" onClick={() => setMenuOpen(false)}>
+                      {t('admin.navComplaints')}
+                    </NavLink>
+                  </>
+                )}
+              </nav>
+            </div>
+          </div>,
+          document.body,
+        )}
 
       {notifOpen && (
         <div className="pop" role="dialog" aria-label={t('nav.notificationsBell')}>
@@ -1041,22 +1349,23 @@ function AppContent() {
         </RouteErrorBoundary>
       </main>
 
-      <div className="safety-wrap">
-        <section className="safety-section" aria-labelledby="safety-security-heading">
-          <div className="safety-header">
-            <h2 id="safety-security-heading">{t('footer.safetyHeading')}</h2>
-          </div>
-          <div className="safety-links">
-            <Link to="/accessibility">{t('nav.accessibility')}</Link>
-            <Link to="/terms">{t('footer.terms')}</Link>
-            <Link to="/privacy">{t('footer.privacy')}</Link>
-            <Link to="/grievance">{t('footer.grievance')}</Link>
+      <footer className="site-footer" aria-labelledby="safety-security-heading">
+        <div className="site-footer-inner">
+          <div className="site-footer-top">
+            <div className="site-footer-brand">
+              <strong id="safety-security-heading">Prism</strong>
+              <span>· {t('footer.safetyHeading')}</span>
+            </div>
+            <nav className="site-footer-links" aria-label={t('footer.safetyHeading')}>
+              <Link to="/accessibility">{t('nav.accessibility')}</Link>
+              <Link to="/terms">{t('footer.terms')}</Link>
+              <Link to="/privacy">{t('footer.privacy')}</Link>
+              <Link to="/grievance">{t('footer.grievance')}</Link>
+            </nav>
           </div>
           <Disclaimer />
-        </section>
-      </div>
-
-      <footer className="solid-footer" />
+        </div>
+      </footer>
     </>
   );
 }

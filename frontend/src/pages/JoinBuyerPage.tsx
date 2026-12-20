@@ -137,7 +137,7 @@ export default function JoinBuyerPage() {
         </div>
       )}
       {statusMsg && <div className="status-banner" role="status">{statusMsg}</div>}
-      <form className="form-card" onSubmit={handleSubmit} noValidate>
+      <form className="auth-form-card" onSubmit={handleSubmit} noValidate>
         <div className="field">
           <label htmlFor="buyer-name">{t('onboarding.displayName')}</label>
           <input
@@ -149,36 +149,40 @@ export default function JoinBuyerPage() {
           />
           {errors.displayName && <span id="buyer-name-err" className="field-error">{errors.displayName}</span>}
         </div>
-        <div className="field">
-          <label htmlFor="buyer-email">{t('auth.email')}</label>
-          <input id="buyer-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
+        <div className="form-grid-2">
+          <div className="field">
+            <label htmlFor="buyer-email">{t('auth.email')}</label>
+            <input id="buyer-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
+          </div>
+          <div className="field">
+            <label htmlFor="buyer-mobile">{t('onboarding.mobile')}</label>
+            <input id="buyer-mobile" type="tel" value={mobile} onChange={(e) => setMobile(e.target.value)} />
+          </div>
         </div>
-        <div className="field">
-          <label htmlFor="buyer-mobile">{t('onboarding.mobile')}</label>
-          <input id="buyer-mobile" type="tel" value={mobile} onChange={(e) => setMobile(e.target.value)} />
-        </div>
-        <div className="field">
-          <button type="button" onClick={handleRequestOtp}>
+        <div className="otp-inline-row">
+          <div className="field">
+            <label htmlFor="buyer-otp">{t('onboarding.otpLabel')}</label>
+            <input id="buyer-otp" type="text" value={otpCode} onChange={(e) => setOtpCode(e.target.value)} />
+          </div>
+          <button type="button" className="btn sec" onClick={handleRequestOtp}>
             {t('onboarding.requestOtp')}
           </button>
         </div>
-        <div className="field">
-          <label htmlFor="buyer-otp">{t('onboarding.otpLabel')}</label>
-          <input id="buyer-otp" type="text" value={otpCode} onChange={(e) => setOtpCode(e.target.value)} />
-        </div>
-        <div className="field">
-          <label htmlFor="buyer-password">{t('auth.password')}</label>
-          <input id="buyer-password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} />
-        </div>
-        <div className="field">
-          <label htmlFor="buyer-type">{t('onboarding.buyerType')}</label>
-          <select id="buyer-type" value={buyerType} onChange={(e) => setBuyerType(e.target.value as 'INDIVIDUAL' | 'CORPORATE')}>
-            <option value="INDIVIDUAL">{t('onboarding.individual')}</option>
-            <option value="CORPORATE">{t('onboarding.corporate')}</option>
-          </select>
+        <div className="form-grid-2">
+          <div className="field">
+            <label htmlFor="buyer-password">{t('auth.password')}</label>
+            <input id="buyer-password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} />
+          </div>
+          <div className="field">
+            <label htmlFor="buyer-type">{t('onboarding.buyerType')}</label>
+            <select id="buyer-type" value={buyerType} onChange={(e) => setBuyerType(e.target.value as 'INDIVIDUAL' | 'CORPORATE')}>
+              <option value="INDIVIDUAL">{t('onboarding.individual')}</option>
+              <option value="CORPORATE">{t('onboarding.corporate')}</option>
+            </select>
+          </div>
         </div>
         {buyerType === 'CORPORATE' && (
-          <>
+          <div className="form-grid-2">
             <div className="field">
               <label htmlFor="buyer-org">{t('onboarding.orgName')}</label>
               <input
@@ -195,35 +199,39 @@ export default function JoinBuyerPage() {
               <label htmlFor="buyer-gstin">{t('onboarding.gstin')}</label>
               <input id="buyer-gstin" type="text" value={gstin} onChange={(e) => setGstin(e.target.value)} />
             </div>
-          </>
-        )}
-        <div className="field">
-          <label htmlFor="buyer-city">{t('onboarding.city')}</label>
-          <input id="buyer-city" type="text" value={city} onChange={(e) => setCity(e.target.value)} aria-describedby={errors.city ? 'buyer-city-err' : undefined} />
-          {errors.city && <span id="buyer-city-err" className="field-error">{errors.city}</span>}
-        </div>
-        <div className="field">
-          <label htmlFor="buyer-state">{t('onboarding.state')}</label>
-          <input id="buyer-state" type="text" value={state} onChange={(e) => setState(e.target.value)} aria-describedby={errors.state ? 'buyer-state-err' : undefined} />
-          {errors.state && <span id="buyer-state-err" className="field-error">{errors.state}</span>}
-        </div>
-        {captcha && (
-          <div className="field">
-            <label htmlFor="buyer-captcha">
-              {t('auth.captchaLabel', { a: captcha.promptParams.a, b: captcha.promptParams.b })}
-            </label>
-            <input id="buyer-captcha" type="text" value={captchaAnswer} onChange={(e) => setCaptchaAnswer(e.target.value)} />
           </div>
         )}
-        <div className="checkbox-field">
-          <input id="buyer-consent-acc" type="checkbox" checked={consentAccount} onChange={(e) => setConsentAccount(e.target.checked)} />
-          <label htmlFor="buyer-consent-acc">{t('onboarding.consentAccount')}</label>
+        <div className="form-grid-2">
+          <div className="field">
+            <label htmlFor="buyer-city">{t('onboarding.city')}</label>
+            <input id="buyer-city" type="text" value={city} onChange={(e) => setCity(e.target.value)} aria-describedby={errors.city ? 'buyer-city-err' : undefined} />
+            {errors.city && <span id="buyer-city-err" className="field-error">{errors.city}</span>}
+          </div>
+          <div className="field">
+            <label htmlFor="buyer-state">{t('onboarding.state')}</label>
+            <input id="buyer-state" type="text" value={state} onChange={(e) => setState(e.target.value)} aria-describedby={errors.state ? 'buyer-state-err' : undefined} />
+            {errors.state && <span id="buyer-state-err" className="field-error">{errors.state}</span>}
+          </div>
         </div>
-        <div className="checkbox-field">
-          <input id="buyer-consent-notif" type="checkbox" checked={consentNotifications} onChange={(e) => setConsentNotifications(e.target.checked)} />
-          <label htmlFor="buyer-consent-notif">{t('onboarding.consentNotifications')}</label>
+        <div className="auth-inset-box">
+          {captcha && (
+            <div className="field">
+              <label htmlFor="buyer-captcha">
+                {t('auth.captchaLabel', { a: captcha.promptParams.a, b: captcha.promptParams.b })}
+              </label>
+              <input id="buyer-captcha" type="text" value={captchaAnswer} onChange={(e) => setCaptchaAnswer(e.target.value)} />
+            </div>
+          )}
+          <div className="checkbox-field">
+            <input id="buyer-consent-acc" type="checkbox" checked={consentAccount} onChange={(e) => setConsentAccount(e.target.checked)} />
+            <label htmlFor="buyer-consent-acc">{t('onboarding.consentAccount')}</label>
+          </div>
+          <div className="checkbox-field">
+            <input id="buyer-consent-notif" type="checkbox" checked={consentNotifications} onChange={(e) => setConsentNotifications(e.target.checked)} />
+            <label htmlFor="buyer-consent-notif">{t('onboarding.consentNotifications')}</label>
+          </div>
         </div>
-        <button type="submit">{t('onboarding.submitBuyer')}</button>
+        <button type="submit" className="btn auth-submit-btn">{t('onboarding.submitBuyer')}</button>
       </form>
     </section>
   );
